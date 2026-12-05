@@ -111,6 +111,7 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:8px}
 .narrow{max-width:420px;margin:24px auto;display:grid;gap:12px;width:100%}
 .stack{display:grid;gap:12px}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:14px;margin:0;display:grid;gap:12px;min-width:0}
 legend{font-weight:600;padding:0 6px}
 .saida{display:grid;grid-template-columns:minmax(130px,1.2fr) minmax(120px,1.6fr) minmax(90px,.8fr) minmax(100px,.8fr) auto;gap:8px;align-items:end}
@@ -198,16 +199,20 @@ legend{font-weight:600;padding:0 6px}
             <div class="field"><label for="fxSky">Total Sky</label><input id="fxSky" inputmode="decimal" placeholder="0,00"></div>
           </div>
         </fieldset>
-        <fieldset><legend>3. Saídas da noite</legend>
-          <p class="hint" style="margin:0">Tudo que foi pago na noite: diárias, extras, gás, mercado, retirada do dono…</p>
-          <div class="qs" id="fxAdd"></div>
-          <div id="fxSaidas" class="stack"></div>
-          <div class="g2">
-            <div class="field"><label for="fxTxDin">Taxas de entrega pagas aos motoboys em dinheiro</label><input id="fxTxDin" inputmode="decimal" placeholder="0,00"></div>
-            <div class="field"><label for="fxTxPix">Taxas de entrega pagas por Pix</label><input id="fxTxPix" inputmode="decimal" placeholder="0,00"></div>
+        <fieldset><legend>3. Motoboys</legend>
+          <p class="hint" style="margin:0">Quanto foi pago no total aos motoboys na noite (diárias + taxas de entrega juntas).</p>
+          <div class="g3">
+            <div class="field"><label for="fxMotoQtd">Quantos motoboys trabalharam</label><input id="fxMotoQtd" inputmode="numeric" placeholder="0"></div>
+            <div class="field"><label for="fxMotoTot">Total pago aos motoboys</label><input id="fxMotoTot" inputmode="decimal" placeholder="0,00"></div>
+            <div class="field"><label for="fxMotoPix">Desse total, quanto foi por Pix</label><input id="fxMotoPix" inputmode="decimal" placeholder="0,00"></div>
           </div>
         </fieldset>
-        <fieldset><legend>4. Pendências e observações</legend>
+        <fieldset><legend>4. Outras saídas da noite</legend>
+          <p class="hint" style="margin:0">Tudo mais que foi pago na noite: extras, garçons, gás, mercado, retirada do dono…</p>
+          <div class="qs" id="fxAdd"></div>
+          <div id="fxSaidas" class="stack"></div>
+        </fieldset>
+        <fieldset><legend>5. Pendências e observações</legend>
           <div class="g2">
             <div class="field"><label for="fxMesas">Mesas fechadas sem forma de pagamento no Multi</label><input id="fxMesas" inputmode="numeric" placeholder="0"></div>
             <div class="field"><label for="fxCanc">Cancelamentos, estornos ou cortesias</label><input id="fxCanc" placeholder="ex.: pizza refeita mesa 3"></div>
@@ -298,7 +303,7 @@ legend{font-weight:600;padding:0 6px}
   <section class="view" id="v-caixa" hidden>
     <div class="panel" style="display:grid;gap:12px">
       <h2>Conferência dos fechamentos</h2>
-      <p class="hint" style="margin:0">Dinheiro esperado = troco inicial + vendas em dinheiro no Multi − saídas pagas em dinheiro − taxas pagas em dinheiro. Quem fecha o caixa não vê estes números.</p>
+      <p class="hint" style="margin:0">Dinheiro esperado = troco inicial + vendas em dinheiro no Multi − saídas pagas em dinheiro − motoboys pagos em dinheiro. Quem fecha o caixa não vê estes números.</p>
       <div id="tcaixa" class="stack"></div>
     </div>
   </section>
@@ -359,7 +364,6 @@ const FN=SUPA_URL+"/functions/v1/fin-whatsapp";
 const DOMINIO="granoafecto.app";
 const GRUPOS={entradas:"Entradas avulsas",fornecedores:"Fornecedores (CMV)",mao_de_obra:"Mão de obra",variaveis:"Variáveis",custos_fixos:"Custos fixos",financeiro:"Empréstimos",investimentos:"Investimentos",retiradas:"Retiradas"};
 const SAIDAS=[
-  {id:"motoboy_diaria",nome:"Diárias motoboys",rapido:"Diárias motoboys"},
   {id:"extras_equipe",nome:"Extra / diária equipe",rapido:"Extra equipe"},
   {id:"gas",nome:"Gás",rapido:"Gás"},
   {id:"insumos_outros",nome:"Mercado / insumos",rapido:"Mercado"},
@@ -496,15 +500,15 @@ function lerSaidas(){return[...document.querySelectorAll("#fxSaidas .saida")].ma
   if(cat==="motoboy_diaria"){const q=d.querySelector(".sQtd").value,u=d.querySelector(".sUnit").value;desc=q?`${q} diárias × R$ ${u||"?"}`:"Diárias motoboys"}else desc=d.querySelector(".sDesc").value.trim()||(SAIDAS.find(s=>s.id===cat)||{}).nome;
   return{categoria_id:cat,descricao:desc,valor:num(d.querySelector(".sVal").value),forma:d.querySelector(".sForma").value}}).filter(s=>s.valor)}
 function resumoFx(){const S=lerSaidas();const tot=S.reduce((a,s)=>a+s.valor,0),din=S.filter(s=>s.forma==="dinheiro").reduce((a,s)=>a+s.valor,0);
-  const tx=(num($("#fxTxDin").value)||0)+(num($("#fxTxPix").value)||0);
-  $("#fxResumo").innerHTML=`<b>Resumo:</b> ${S.length} saída(s) somando ${brl(tot)} (${brl(din)} em dinheiro)${tx?` · taxas de entrega pagas ${brl(tx)}`:""} · gaveta ${$("#fxContado").value?brl(num($("#fxContado").value)):"—"}`}
-["#fxTxDin","#fxTxPix","#fxContado"].forEach(s=>$(s).addEventListener("input",resumoFx));
+  const mq=num($("#fxMotoQtd").value),mt=num($("#fxMotoTot").value),mp=num($("#fxMotoPix").value)||0;
+  $("#fxResumo").innerHTML=`<b>Resumo:</b> ${mt?`${mq||"?"} motoboy(s), ${brl(mt)} pagos${mp?` (${brl(mt-mp)} em dinheiro, ${brl(mp)} no Pix)`:" em dinheiro"} · `:""}${S.length} outra(s) saída(s) somando ${brl(tot)} (${brl(din)} em dinheiro) · gaveta ${$("#fxContado").value?brl(num($("#fxContado").value)):"—"}`}
+["#fxMotoQtd","#fxMotoTot","#fxMotoPix","#fxContado"].forEach(s=>$(s).addEventListener("input",resumoFx));
 async function carregarFechamento(){
   const dia=diaFx();if(!dia)return;
   $("#fxMsg").textContent="";
   try{const f=await rpc("fin_caixa_get",{p_dia:dia});
     $("#fxTroco").value=fmtIn(f.troco_inicial);$("#fxContado").value=fmtIn(f.dinheiro);$("#fxStone").value=fmtIn(f.cartao_stone);$("#fxSky").value=fmtIn(f.cartao_sky);
-    $("#fxTxDin").value=fmtIn(f.taxas_pagas_dinheiro);$("#fxTxPix").value=fmtIn(f.taxas_pagas_pix);$("#fxMesas").value=f.mesas_sem_forma??"";$("#fxCanc").value=f.cancelamentos||"";$("#fxObs").value=f.observacoes||"";
+    $("#fxMotoQtd").value=f.motoboys_qtd??"";$("#fxMotoTot").value=fmtIn(f.motoboys_total);$("#fxMotoPix").value=fmtIn(f.motoboys_pix);$("#fxMesas").value=f.mesas_sem_forma??"";$("#fxCanc").value=f.cancelamentos||"";$("#fxObs").value=f.observacoes||"";
     $("#fxSaidas").innerHTML="";(f.saidas||[]).forEach(s=>$("#fxSaidas").append(linhaSaida(s)));
     $("#fxFat").innerHTML="";(f.faturados||[]).forEach(x=>$("#fxFat").append(linhaFat(x)));
     fxBloqueado=!!f.conferido&&EU.papel!=="dono";$("#fxBloq").hidden=!f.conferido;
@@ -521,8 +525,12 @@ $("#ffech").addEventListener("submit",async e=>{e.preventDefault();if(fxBloquead
   if(contado==null){$("#fxMsg").textContent="Informe o dinheiro contado na gaveta.";$("#fxContado").focus();return}
   const semValor=[...document.querySelectorAll("#fxSaidas .saida")].filter(d=>!num(d.querySelector(".sVal").value));
   if(semValor.length){$("#fxMsg").textContent="Tem saída sem valor. Preencha ou remova.";return}
+  const mq=num($("#fxMotoQtd").value),mt=num($("#fxMotoTot").value),mp=num($("#fxMotoPix").value);
+  if(mt&&!mq){$("#fxMsg").textContent="Informe quantos motoboys trabalharam.";$("#fxMotoQtd").focus();return}
+  if(mq&&!mt){$("#fxMsg").textContent="Informe o total pago aos motoboys.";$("#fxMotoTot").focus();return}
+  if(mp&&mt&&mp>mt){$("#fxMsg").textContent="O valor pago por Pix aos motoboys é maior que o total.";$("#fxMotoPix").focus();return}
   const p={dia,troco_inicial:num($("#fxTroco").value),dinheiro:contado,cartao_stone:num($("#fxStone").value),cartao_sky:num($("#fxSky").value),
-    taxas_pagas_dinheiro:num($("#fxTxDin").value),taxas_pagas_pix:num($("#fxTxPix").value),mesas_sem_forma:num($("#fxMesas").value),
+    motoboys_qtd:mq,motoboys_total:mt,motoboys_pix:mp,mesas_sem_forma:num($("#fxMesas").value),
     cancelamentos:$("#fxCanc").value.trim(),observacoes:$("#fxObs").value.trim(),saidas:lerSaidas(),
     faturados:[...document.querySelectorAll("#fxFat .fat")].map(d=>({empresa:d.querySelector(".fEmp").value.trim(),valor:num(d.querySelector(".fVal").value)})).filter(x=>x.empresa||x.valor)};
   Object.keys(p).forEach(k=>{if(p[k]==null)p[k]=""});
@@ -708,7 +716,7 @@ function renderCaixa(){
       <span>Stone + Sky: <b>${f&&(f.cartao_stone!=null||f.cartao_sky!=null)?brl(N(f.cartao_stone)+N(f.cartao_sky)):"–"}</b></span>
       <span>Diferença cartão: <b>${dif(c.diferenca_cartao)}</b></span>
       <span>Saídas: <b>${brl((c.saidas_do_dia||[]).reduce((s,x)=>s+N(x.valor),0))}</b></span></div>
-      ${f?`<div class="hint">${f.troco_inicial!=null?`Troco inicial ${brl(f.troco_inicial)} · `:""}${N(f.taxas_pagas_dinheiro)+N(f.taxas_pagas_pix)?`Taxas pagas ${brl(N(f.taxas_pagas_dinheiro)+N(f.taxas_pagas_pix))} · `:""}${m.mesas_sem_forma_qtd?`${m.mesas_sem_forma_qtd} mesa(s) sem forma no Multi · `:""}${f.faturados&&f.faturados.length?`Faturados: ${f.faturados.map(x=>esc(x.empresa)+" "+brl(x.valor)).join(", ")} · `:""}${f.cancelamentos?"Cancel.: "+esc(f.cancelamentos)+" · ":""}${f.observacoes?esc(f.observacoes)+" · ":""}Fechado por ${esc(f.autor||"—")}</div>
+      ${f?`<div class="hint">${f.troco_inicial!=null?`Troco inicial ${brl(f.troco_inicial)} · `:""}${c.motoboys?`${c.motoboys.qtd??"?"} motoboy(s): ${brl(c.motoboys.total)} pagos${N(c.motoboys.pix)?` (${brl(c.motoboys.pix)} no Pix)`:""}, taxas do Multi ${brl(c.motoboys.taxas_multi)} · `:N(f.taxas_pagas_dinheiro)+N(f.taxas_pagas_pix)?`Taxas pagas ${brl(N(f.taxas_pagas_dinheiro)+N(f.taxas_pagas_pix))} · `:""}${m.mesas_sem_forma_qtd?`${m.mesas_sem_forma_qtd} mesa(s) sem forma no Multi · `:""}${f.faturados&&f.faturados.length?`Faturados: ${f.faturados.map(x=>esc(x.empresa)+" "+brl(x.valor)).join(", ")} · `:""}${f.cancelamentos?"Cancel.: "+esc(f.cancelamentos)+" · ":""}${f.observacoes?esc(f.observacoes)+" · ":""}Fechado por ${esc(f.autor||"—")}</div>
       ${(c.saidas_do_dia||[]).length?`<div class="hint">${c.saidas_do_dia.map(x=>`${esc(x.descricao)} ${brl(x.valor)}${x.forma?" ("+x.forma+")":""}`).join(" · ")}</div>`:""}
       <div><button class="btn ${f.conferido?"ghost":""} small" data-conf="${c.dia}" data-ok="${f.conferido?0:1}">${f.conferido?"Reabrir":"Marcar como conferido"}</button></div>`:""}</div>`}).join("");
 }
