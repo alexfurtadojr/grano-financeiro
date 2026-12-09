@@ -128,6 +128,16 @@ legend{font-weight:600;padding:0 6px}
   .saida{grid-template-columns:1fr 1fr;}
   .saida .desc{grid-column:1/-1;order:-1}
 }
+
+.eqrow{display:grid;grid-template-columns:minmax(140px,1.4fr) repeat(3,minmax(90px,1fr)) minmax(90px,.9fr) auto;gap:8px;align-items:end}
+.eqrow .nm{font-weight:600;padding-bottom:9px}
+.eqrow .ab{padding-bottom:9px;font-size:.9rem}
+.eqrow .x{background:none;border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;color:var(--muted)}
+.pend{display:grid;gap:8px;border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
+.pdrow{display:grid;grid-template-columns:minmax(160px,1.6fr) minmax(90px,1fr) minmax(100px,1fr) auto;gap:8px;align-items:end}
+.eqadd{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.eqadd .lbl{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-right:4px}
+@media (max-width:640px){.eqrow{grid-template-columns:1fr 1fr}.eqrow .nm{grid-column:1/-1;padding:0}.pdrow{grid-template-columns:1fr 1fr}.pdrow .nm{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -199,16 +209,17 @@ legend{font-weight:600;padding:0 6px}
             <div class="field"><label for="fxSky">Total Sky</label><input id="fxSky" inputmode="decimal" placeholder="0,00"></div>
           </div>
         </fieldset>
-        <fieldset><legend>3. Motoboys</legend>
-          <p class="hint" style="margin:0">Quanto foi pago no total aos motoboys na noite (diárias + taxas de entrega juntas).</p>
-          <div class="g3">
-            <div class="field"><label for="fxMotoQtd">Quantos motoboys trabalharam</label><input id="fxMotoQtd" inputmode="numeric" placeholder="0"></div>
-            <div class="field"><label for="fxMotoTot">Total pago aos motoboys</label><input id="fxMotoTot" inputmode="decimal" placeholder="0,00"></div>
-            <div class="field"><label for="fxMotoPix">Desse total, quanto foi por Pix</label><input id="fxMotoPix" inputmode="decimal" placeholder="0,00"></div>
-          </div>
+        <fieldset><legend>3. Equipe da noite (motoboys e extras)</legend>
+          <p class="hint" style="margin:0">Quem trabalhou hoje: quanto ganhou (motoboy: diária + taxas) e quanto já recebeu agora. O que não for pago fica em aberto para outro dia.</p>
+          <div id="fxEq" class="stack"></div>
+          <div id="fxEqAdd" class="stack"></div>
+          <div id="fxEqLegado" class="hint" hidden></div>
+          <div class="pend"><b>Pendências de outros dias</b>
+            <p class="hint" style="margin:0">Se hoje você pagou algo que ficou em aberto antes, informe aqui. Não conta como custo de novo, só baixa o saldo da pessoa.</p>
+            <div id="fxPend" class="stack"></div></div>
         </fieldset>
         <fieldset><legend>4. Outras saídas da noite</legend>
-          <p class="hint" style="margin:0">Tudo mais que foi pago na noite: extras, garçons, gás, mercado, retirada do dono…</p>
+          <p class="hint" style="margin:0">Gás, mercado, retirada do dono e outras despesas pagas na noite. Equipe vai na seção 3.</p>
           <div class="qs" id="fxAdd"></div>
           <div id="fxSaidas" class="stack"></div>
         </fieldset>
@@ -303,8 +314,14 @@ legend{font-weight:600;padding:0 6px}
   <section class="view" id="v-caixa" hidden>
     <div class="panel" style="display:grid;gap:12px">
       <h2>Conferência dos fechamentos</h2>
-      <p class="hint" style="margin:0">Dinheiro esperado = troco inicial + vendas em dinheiro no Multi − saídas pagas em dinheiro − motoboys pagos em dinheiro. Quem fecha o caixa não vê estes números.</p>
+      <p class="hint" style="margin:0">Dinheiro esperado = troco inicial + vendas em dinheiro no Multi − saídas pagas em dinheiro − equipe paga em dinheiro na noite (inclusive acertos de outros dias). Quem fecha o caixa não vê estes números.</p>
       <div id="tcaixa" class="stack"></div>
+    </div>
+    <div class="panel" style="display:grid;gap:12px">
+      <h2>Equipe a pagar</h2>
+      <p class="hint" style="margin:0">Saldo de cada pessoa: o que ganhou nas noites menos o que já recebeu (na noite, em acertos ou por Pix).</p>
+      <div id="teq" class="stack"></div>
+      <div class="status" id="eqMsg" role="status"></div>
     </div>
   </section>
 
@@ -322,6 +339,18 @@ legend{font-weight:600;padding:0 6px}
 
   <!-- EQUIPE (dono) -->
   <section class="view" id="v-equipe" hidden>
+    <div class="panel" style="display:grid;gap:14px">
+      <h2>Motoboys e extras</h2>
+      <p class="hint" style="margin:0">Quem aparece no fechamento de caixa. "Nome no Pix" é como o nome aparece no extrato, para eu reconhecer os pagamentos.</p>
+      <div class="scroll"><table id="tpessoas"></table></div>
+      <form class="grid" id="fpessoa">
+        <div class="field"><label for="pNome">Nome</label><input id="pNome" required></div>
+        <div class="field"><label for="pFuncao">Função</label><select id="pFuncao"><option value="motoboy">Motoboy</option><option value="extra">Extra / garçom</option></select></div>
+        <div class="field"><label for="pPix">Nome no Pix (opcional)</label><input id="pPix"></div>
+        <div><button class="btn" type="submit">Adicionar</button></div>
+      </form>
+      <div class="status" id="pMsg" role="status"></div>
+    </div>
     <div class="panel" style="display:grid;gap:14px">
       <h2>Quem tem acesso</h2>
       <div class="scroll"><table id="tusers"></table></div>
@@ -364,7 +393,7 @@ const FN=SUPA_URL+"/functions/v1/fin-whatsapp";
 const DOMINIO="granoafecto.app";
 const GRUPOS={entradas:"Entradas avulsas",fornecedores:"Fornecedores (CMV)",mao_de_obra:"Mão de obra",variaveis:"Variáveis",custos_fixos:"Custos fixos",financeiro:"Empréstimos",investimentos:"Investimentos",retiradas:"Retiradas"};
 const SAIDAS=[
-  {id:"extras_equipe",nome:"Extra / diária equipe",rapido:"Extra equipe"},
+  {id:"extras_equipe",nome:"Extra / diária equipe"},
   {id:"gas",nome:"Gás",rapido:"Gás"},
   {id:"insumos_outros",nome:"Mercado / insumos",rapido:"Mercado"},
   {id:"retirada",nome:"Retirada do dono",rapido:"Retirada do dono"},
@@ -449,7 +478,7 @@ async function iniciar(){
   $("#subtitulo").textContent=EU.papel==="dono"?"Financeiro":"Fechamento de caixa";
   route();
   montarFechamento();
-  if(EU.papel==="dono"){carregar();carregarUsuarios()}
+  if(EU.papel==="dono"){carregar();carregarUsuarios();carregarEquipe()}
 }
 
 // ================= FECHAMENTO DE CAIXA =================
@@ -500,15 +529,53 @@ function lerSaidas(){return[...document.querySelectorAll("#fxSaidas .saida")].ma
   if(cat==="motoboy_diaria"){const q=d.querySelector(".sQtd").value,u=d.querySelector(".sUnit").value;desc=q?`${q} diárias × R$ ${u||"?"}`:"Diárias motoboys"}else desc=d.querySelector(".sDesc").value.trim()||(SAIDAS.find(s=>s.id===cat)||{}).nome;
   return{categoria_id:cat,descricao:desc,valor:num(d.querySelector(".sVal").value),forma:d.querySelector(".sForma").value}}).filter(s=>s.valor)}
 function resumoFx(){const S=lerSaidas();const tot=S.reduce((a,s)=>a+s.valor,0),din=S.filter(s=>s.forma==="dinheiro").reduce((a,s)=>a+s.valor,0);
-  const mq=num($("#fxMotoQtd").value),mt=num($("#fxMotoTot").value),mp=num($("#fxMotoPix").value)||0;
-  $("#fxResumo").innerHTML=`<b>Resumo:</b> ${mt?`${mq||"?"} motoboy(s), ${brl(mt)} pagos${mp?` (${brl(mt-mp)} em dinheiro, ${brl(mp)} no Pix)`:" em dinheiro"} · `:""}${S.length} outra(s) saída(s) somando ${brl(tot)} (${brl(din)} em dinheiro) · gaveta ${$("#fxContado").value?brl(num($("#fxContado").value)):"—"}`}
-["#fxMotoQtd","#fxMotoTot","#fxMotoPix","#fxContado"].forEach(s=>$(s).addEventListener("input",resumoFx));
+  const E=lerEquipe(),A=lerAcertos();
+  const g=E.reduce((s,x)=>s+(x.ganho||0),0),pd=E.reduce((s,x)=>s+(x.pago_dinheiro||0),0)+A.filter(x=>x.forma==="dinheiro").reduce((s,x)=>s+x.valor,0);
+  const ab=E.reduce((s,x)=>s+Math.max(0,(x.ganho||0)-(x.pago_dinheiro||0)-(x.pago_pix||0)),0);
+  $("#fxResumo").innerHTML=`<b>Resumo:</b> ${E.length?`equipe ${E.length} pessoa(s), ganhos ${brl(g)}, ${brl(pd)} pagos em dinheiro da gaveta${ab?`, <b>${brl(ab)} ficam em aberto</b>`:""} · `:""}${S.length} outra(s) saída(s) somando ${brl(tot)} (${brl(din)} em dinheiro) · gaveta ${$("#fxContado").value?brl(num($("#fxContado").value)):"—"}`}
+$("#fxContado").addEventListener("input",resumoFx);
+// ---------- equipe no fechamento ----------
+let PESSOAS=[],legadoMoto=null;
+const pNome=id=>(PESSOAS.find(p=>p.pessoa_id===id)||{}).nome||"?";
+function linhaEq(e){const d=document.createElement("div");d.className="eqrow";d.dataset.id=e.pessoa_id;
+  const p=PESSOAS.find(x=>x.pessoa_id===e.pessoa_id)||{};
+  d.innerHTML=`<div class="nm">${esc(p.nome||"?")} <span class="hint">${p.funcao==="motoboy"?"motoboy":"extra"}</span></div>
+    <div class="field"><label>Ganhou hoje</label><input class="eG" inputmode="decimal" placeholder="0,00"></div>
+    <div class="field"><label>Pago em dinheiro</label><input class="eD" inputmode="decimal" placeholder="0,00"></div>
+    <div class="field"><label>Pago no Pix</label><input class="eP" inputmode="decimal" placeholder="0,00"></div>
+    <div class="ab"></div>
+    <button type="button" class="x" aria-label="Remover">✕</button>`;
+  d.querySelector(".eG").value=fmtIn(e.ganho);d.querySelector(".eD").value=fmtIn(e.pago_dinheiro);d.querySelector(".eP").value=fmtIn(e.pago_pix);
+  const upd=()=>{const g=num(d.querySelector(".eG").value)||0,pd=num(d.querySelector(".eD").value)||0,px=num(d.querySelector(".eP").value)||0,ab=g-pd-px;
+    d.querySelector(".ab").innerHTML=ab>0.004?`Em aberto: <b class="neg">${brl(ab)}</b>`:ab<-0.004?`<span class="neg">Pago a mais ${brl(-ab)}</span>`:g?'<span class="pos">Quitado</span>':"";resumoFx()};
+  d.querySelectorAll("input").forEach(i=>i.addEventListener("input",upd));
+  d.querySelector(".x").addEventListener("click",()=>{d.remove();montarEqAdd();resumoFx()});
+  upd();return d}
+function montarEqAdd(){const usados=new Set([...document.querySelectorAll("#fxEq .eqrow")].map(r=>+r.dataset.id));
+  const grupo=(f,t)=>{const L=PESSOAS.filter(p=>p.funcao===f&&!usados.has(p.pessoa_id));return L.length?`<div class="eqadd"><span class="lbl">${t}</span>${L.map(p=>`<button type="button" class="btn ghost small" data-eq="${p.pessoa_id}">+ ${esc(p.nome)}</button>`).join("")}</div>`:""};
+  $("#fxEqAdd").innerHTML=grupo("motoboy","Motoboys")+grupo("extra","Extras")}
+$("#fxEqAdd").addEventListener("click",e=>{const b=e.target.closest("[data-eq]");if(!b||fxBloqueado)return;
+  const r=linhaEq({pessoa_id:+b.dataset.eq});$("#fxEq").append(r);r.querySelector(".eG").focus();montarEqAdd();resumoFx()});
+function montarPend(acertos){const A=acertos||[];
+  const L=PESSOAS.filter(p=>N(p.saldo)>0.004||A.some(a=>a.pessoa_id===p.pessoa_id));
+  $("#fxPend").innerHTML=L.length?L.map(p=>{const a=A.find(x=>x.pessoa_id===p.pessoa_id)||{};
+    return`<div class="pdrow" data-id="${p.pessoa_id}"><div class="nm"><b>${esc(p.nome)}</b> <span class="hint">em aberto ${brl(p.saldo)}${p.aberto_desde?" desde "+fmtData(p.aberto_desde):""}</span></div>
+      <div class="field"><label>Pago hoje</label><input class="aV" inputmode="decimal" placeholder="0,00" value="${a.valor!=null?fmtIn(a.valor):""}"></div>
+      <div class="field"><label>Forma</label><select class="aF"><option value="dinheiro">Dinheiro</option><option value="pix"${a.forma==="pix"?" selected":""}>Pix</option></select></div>
+      <button type="button" class="btn ghost small" data-tudo="${N(p.saldo)}">Pagar tudo</button></div>`}).join(""):'<div class="hint">Ninguém com valor em aberto.</div>';
+  document.querySelectorAll("#fxPend input,#fxPend select").forEach(i=>i.addEventListener("input",resumoFx))}
+$("#fxPend").addEventListener("click",e=>{const b=e.target.closest("[data-tudo]");if(!b||fxBloqueado)return;b.closest(".pdrow").querySelector(".aV").value=fmtIn(b.dataset.tudo);resumoFx()});
+function lerEquipe(){return[...document.querySelectorAll("#fxEq .eqrow")].map(d=>({pessoa_id:+d.dataset.id,ganho:num(d.querySelector(".eG").value)||0,pago_dinheiro:num(d.querySelector(".eD").value)||0,pago_pix:num(d.querySelector(".eP").value)||0})).filter(x=>x.ganho||x.pago_dinheiro||x.pago_pix)}
+function lerAcertos(){return[...document.querySelectorAll("#fxPend .pdrow")].map(d=>({pessoa_id:+d.dataset.id,valor:num(d.querySelector(".aV").value)||0,forma:d.querySelector(".aF").value})).filter(x=>x.valor>0)}
 async function carregarFechamento(){
   const dia=diaFx();if(!dia)return;
   $("#fxMsg").textContent="";
   try{const f=await rpc("fin_caixa_get",{p_dia:dia});
     $("#fxTroco").value=fmtIn(f.troco_inicial);$("#fxContado").value=fmtIn(f.dinheiro);$("#fxStone").value=fmtIn(f.cartao_stone);$("#fxSky").value=fmtIn(f.cartao_sky);
-    $("#fxMotoQtd").value=f.motoboys_qtd??"";$("#fxMotoTot").value=fmtIn(f.motoboys_total);$("#fxMotoPix").value=fmtIn(f.motoboys_pix);$("#fxMesas").value=f.mesas_sem_forma??"";$("#fxCanc").value=f.cancelamentos||"";$("#fxObs").value=f.observacoes||"";
+    PESSOAS=f.pessoas||[];$("#fxEq").innerHTML="";(f.equipe||[]).forEach(e=>$("#fxEq").append(linhaEq(e)));montarEqAdd();montarPend(f.acertos);
+    legadoMoto=!f.tem_equipe&&f.motoboys_total!=null?{qtd:f.motoboys_qtd,total:f.motoboys_total,pix:f.motoboys_pix}:null;
+    $("#fxEqLegado").hidden=!legadoMoto;if(legadoMoto)$("#fxEqLegado").textContent=`Fechamento feito no formato antigo: ${legadoMoto.qtd??"?"} motoboy(s), ${brl(legadoMoto.total)} no total${N(legadoMoto.pix)?` (${brl(legadoMoto.pix)} no Pix)`:""}. Se não lançar a equipe acima, esse valor é mantido.`;
+    $("#fxMesas").value=f.mesas_sem_forma??"";$("#fxCanc").value=f.cancelamentos||"";$("#fxObs").value=f.observacoes||"";
     $("#fxSaidas").innerHTML="";(f.saidas||[]).forEach(s=>$("#fxSaidas").append(linhaSaida(s)));
     $("#fxFat").innerHTML="";(f.faturados||[]).forEach(x=>$("#fxFat").append(linhaFat(x)));
     fxBloqueado=!!f.conferido&&EU.papel!=="dono";$("#fxBloq").hidden=!f.conferido;
@@ -525,17 +592,18 @@ $("#ffech").addEventListener("submit",async e=>{e.preventDefault();if(fxBloquead
   if(contado==null){$("#fxMsg").textContent="Informe o dinheiro contado na gaveta.";$("#fxContado").focus();return}
   const semValor=[...document.querySelectorAll("#fxSaidas .saida")].filter(d=>!num(d.querySelector(".sVal").value));
   if(semValor.length){$("#fxMsg").textContent="Tem saída sem valor. Preencha ou remova.";return}
-  const mq=num($("#fxMotoQtd").value),mt=num($("#fxMotoTot").value),mp=num($("#fxMotoPix").value);
-  if(mt&&!mq){$("#fxMsg").textContent="Informe quantos motoboys trabalharam.";$("#fxMotoQtd").focus();return}
-  if(mq&&!mt){$("#fxMsg").textContent="Informe o total pago aos motoboys.";$("#fxMotoTot").focus();return}
-  if(mp&&mt&&mp>mt){$("#fxMsg").textContent="O valor pago por Pix aos motoboys é maior que o total.";$("#fxMotoPix").focus();return}
+  const EQ=lerEquipe(),AC=lerAcertos();
+  const errEq=EQ.find(x=>x.pago_dinheiro+x.pago_pix>x.ganho+0.004);
+  if(errEq){$("#fxMsg").textContent=`${pNome(errEq.pessoa_id)}: o pago hoje é maior que o ganho. Se é pagamento de dia anterior, use "Pendências de outros dias".`;return}
+  const semGanho=EQ.find(x=>!x.ganho);if(semGanho){$("#fxMsg").textContent=`${pNome(semGanho.pessoa_id)}: informe quanto ganhou hoje.`;return}
   const p={dia,troco_inicial:num($("#fxTroco").value),dinheiro:contado,cartao_stone:num($("#fxStone").value),cartao_sky:num($("#fxSky").value),
-    motoboys_qtd:mq,motoboys_total:mt,motoboys_pix:mp,mesas_sem_forma:num($("#fxMesas").value),
+    mesas_sem_forma:num($("#fxMesas").value),
     cancelamentos:$("#fxCanc").value.trim(),observacoes:$("#fxObs").value.trim(),saidas:lerSaidas(),
     faturados:[...document.querySelectorAll("#fxFat .fat")].map(d=>({empresa:d.querySelector(".fEmp").value.trim(),valor:num(d.querySelector(".fVal").value)})).filter(x=>x.empresa||x.valor)};
   Object.keys(p).forEach(k=>{if(p[k]==null)p[k]=""});
+  if(EQ.length||AC.length||!legadoMoto){p.equipe=EQ;p.acertos=AC}else{p.motoboys_qtd=legadoMoto.qtd??"";p.motoboys_total=legadoMoto.total;p.motoboys_pix=legadoMoto.pix??""}
   $("#fxBtn").disabled=true;$("#fxMsg").textContent="Enviando…";
-  try{await rpc("fin_caixa_salvar",{p});$("#fxMsg").innerHTML=`<span class="pos">✅ Fechamento de ${semana(dia)} ${fmtData(dia)} enviado. Obrigado!</span>`;$("#fxBtn").textContent="Atualizar fechamento";carregarRecentes();if(EU.papel==="dono")carregar()}
+  try{await rpc("fin_caixa_salvar",{p});$("#fxMsg").innerHTML=`<span class="pos">✅ Fechamento de ${semana(dia)} ${fmtData(dia)} enviado. Obrigado!</span>`;$("#fxBtn").textContent="Atualizar fechamento";carregarRecentes();carregarFechamento();if(EU.papel==="dono"){carregar();carregarEquipe()}}
   catch(err){$("#fxMsg").textContent=err.message}finally{$("#fxBtn").disabled=false}
 });
 
@@ -710,6 +778,7 @@ function renderCaixa(){
   $("#tcaixa").innerHTML=F.map(c=>{const m=c.multi||{},f=c.fechamento;
     const S=c.saidas_do_dia||[],outras=S.filter(x=>x.categoria_id!=="motoboy_diaria");
     let mo=null;
+    const EQc=c.equipe;
     if(c.motoboys)mo={qtd:c.motoboys.qtd,total:N(c.motoboys.total),pix:N(c.motoboys.pix),din:N(c.motoboys.total)-N(c.motoboys.pix)};
     else if(f){const md=S.filter(x=>x.categoria_id==="motoboy_diaria");const tot=md.reduce((s,x)=>s+N(x.valor),0)+N(f.taxas_pagas_dinheiro)+N(f.taxas_pagas_pix);
       if(tot){const pix=md.filter(x=>x.forma==="pix").reduce((s,x)=>s+N(x.valor),0)+N(f.taxas_pagas_pix);const q=(md.map(x=>String(x.descricao).match(/^(\d+)/)).find(Boolean)||[])[1];mo={qtd:q!=null?+q:null,total:tot,pix,din:tot-pix}}}
@@ -725,13 +794,36 @@ function renderCaixa(){
       <span>Diferença cartão: <b>${dif(c.diferenca_cartao)}</b></span>
       <span>Carteira Multi (Pix on-line): <b>${brl(m.pix_online)}</b>${m.pix_online_pedidos!=null?` (${m.pix_online_pedidos} ped.)`:""}</span>
       <span>iFood on-line: <b>${brl(m.ifood_online)}</b>${m.ifood_online_pedidos!=null?` (${m.ifood_online_pedidos} ped.)`:""}</span>
-      <span>Motoboys: <b>${mo?`${mo.qtd!=null?mo.qtd+" · ":""}${brl(mo.total)}`:"–"}</b>${mo&&mo.total?` <span class="hint">(${brl(mo.din)} dinheiro${mo.pix?" · "+brl(mo.pix)+" Pix":""})</span>`:""}</span>
+      ${EQc?`<span>Equipe: <b>${brl(N(EQc.ganho_motoboys)+N(EQc.ganho_extras))}</b> <span class="hint">(motoboys ${brl(EQc.ganho_motoboys)} · extras ${brl(EQc.ganho_extras)})</span></span>
+      <span>Pago à equipe na noite: <b>${brl(N(EQc.pago_dinheiro)+N(EQc.acertos_dinheiro))}</b> dinheiro${N(EQc.pago_pix)+N(EQc.acertos_pix)?` · <b>${brl(N(EQc.pago_pix)+N(EQc.acertos_pix))}</b> Pix`:""}${N(EQc.acertos_dinheiro)+N(EQc.acertos_pix)?` <span class="hint">(inclui ${brl(N(EQc.acertos_dinheiro)+N(EQc.acertos_pix))} de outros dias)</span>`:""}</span>
+      <span>Ficou em aberto: <b>${brl(Math.max(0,N(EQc.ganho_motoboys)+N(EQc.ganho_extras)-N(EQc.pago_dinheiro)-N(EQc.pago_pix)))}</b></span>
+      <span class="hint" style="grid-column:1/-1">${(EQc.pessoas||[]).map(p=>`${esc(p.nome)}: ${p.ganho?"ganhou "+brl(p.ganho):""}${p.pago?" · pago "+brl(p.pago):""}${p.ganho&&N(p.ganho)-N(p.pago)>0.004?" · aberto "+brl(N(p.ganho)-N(p.pago)):""}${p.acerto?" · acerto "+brl(p.acerto):""}`).join(" | ")}</span>`:`<span>Motoboys: <b>${mo?`${mo.qtd!=null?mo.qtd+" · ":""}${brl(mo.total)}`:"–"}</b>${mo&&mo.total?` <span class="hint">(${brl(mo.din)} dinheiro${mo.pix?" · "+brl(mo.pix)+" Pix":""})</span>`:""}</span>`}
       ${gruposSaida(outras).map(g=>`<span>${esc(g.nome)}: <b>${brl(g.total)}</b> <span class="hint">(${g.itens.map(x=>`${esc(x.descricao)} ${brl(x.valor)}${x.forma?" "+x.forma:""}`).join(" · ")})</span></span>`).join("")}</div>
       ${f?`<div class="hint">${f.troco_inicial!=null?`Troco inicial ${brl(f.troco_inicial)} · `:""}${mo?`Taxas de entrega no Multi ${brl(m.taxas_entrega)} · `:""}${m.mesas_sem_forma_qtd?`${m.mesas_sem_forma_qtd} mesa(s) sem forma no Multi · `:""}${f.faturados&&f.faturados.length?`Faturados: ${f.faturados.map(x=>esc(x.empresa)+" "+brl(x.valor)).join(", ")} · `:""}${f.cancelamentos?"Cancel.: "+esc(f.cancelamentos)+" · ":""}${f.observacoes?esc(f.observacoes)+" · ":""}Fechado por ${esc(f.autor||"—")}</div>
       <div><button class="btn ${f.conferido?"ghost":""} small" data-conf="${c.dia}" data-ok="${f.conferido?0:1}">${f.conferido?"Reabrir":"Marcar como conferido"}</button></div>`:""}</div>`}).join("");
 }
 $("#tcaixa").addEventListener("click",async e=>{const b=e.target.closest("[data-conf]");if(!b)return;b.disabled=true;
   try{await rpc("fin_app_conferir",{p_dia:b.dataset.conf,p_ok:b.dataset.ok==="1"});await carregar()}catch(err){$("#conn").textContent=err.message;b.disabled=false}});
+
+// ---------- equipe a pagar ----------
+let EQD=null;
+async function carregarEquipe(){try{EQD=await rpc("fin_app_equipe");renderEquipe()}catch(e){$("#eqMsg").textContent=e.message}}
+function renderEquipe(){if(!EQD)return;const P2=EQD.pessoas||[],M=EQD.movimentos||[];
+  const ab=P2.filter(p=>Math.abs(N(p.saldo))>0.004);
+  $("#teq").innerHTML=(ab.length?ab.map(p=>{const mv=M.filter(m=>m.pessoa_id===p.id).slice(0,8);
+    return`<div class="conf"><div class="linha"><b>${esc(p.nome)}</b> <span>${N(p.saldo)>0?`a pagar <b class="neg">${brl(p.saldo)}</b>`:`<span class="pos">pago a mais ${brl(-N(p.saldo))}</span>`}</span></div>
+      <div class="hint">${mv.map(m=>`${fmtData(m.data)} ${m.tipo==="ganho"?"ganhou":"recebeu"} ${brl(m.valor)}${m.forma?" ("+m.forma+")":""}`).join(" · ")}</div>
+      <form class="g3" data-pag="${p.id}"><input class="pv" inputmode="decimal" placeholder="Valor pago" value="${N(p.saldo)>0?fmtIn(p.saldo):""}"><select class="pf"><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option></select><input class="pd" type="date" value="${hoje()}"><button class="btn small" type="submit">Registrar pagamento</button></form></div>`}).join(""):'<div class="empty">Ninguém com valor em aberto.</div>');
+  $("#tpessoas").innerHTML=`<thead><tr><th>Nome</th><th>Função</th><th>Nome no Pix</th><th>Saldo</th><th></th></tr></thead><tbody>`+P2.map(p=>`<tr><td>${esc(p.nome)}</td><td>${p.funcao==="motoboy"?"Motoboy":"Extra"}</td><td>${esc(p.nome_completo||"")}</td><td>${brl(p.saldo)}</td>
+    <td><button class="btn ghost small" data-pat="${p.id}" data-v="${p.ativo?0:1}">${p.ativo?"Desativar":"Reativar"}</button></td></tr>`).join("")+`</tbody>`}
+$("#teq").addEventListener("submit",async e=>{const f=e.target.closest("[data-pag]");if(!f)return;e.preventDefault();
+  try{await rpc("fin_app_equipe_pagar",{p:{pessoa_id:+f.dataset.pag,valor:num(f.querySelector(".pv").value),forma:f.querySelector(".pf").value,data:f.querySelector(".pd").value}});$("#eqMsg").textContent="Pagamento registrado.";carregarEquipe()}
+  catch(err){$("#eqMsg").textContent=err.message}});
+$("#tpessoas").addEventListener("click",async e=>{const b=e.target.closest("[data-pat]");if(!b)return;const p=(EQD.pessoas||[]).find(x=>x.id===+b.dataset.pat);
+  try{await rpc("fin_app_equipe_salvar",{p:{...p,ativo:b.dataset.v==="1"}});carregarEquipe()}catch(err){$("#pMsg").textContent=err.message}});
+$("#fpessoa").addEventListener("submit",async e=>{e.preventDefault();
+  try{await rpc("fin_app_equipe_salvar",{p:{nome:$("#pNome").value,funcao:$("#pFuncao").value,nome_completo:$("#pPix").value}});$("#pMsg").textContent="Adicionado.";$("#fpessoa").reset();carregarEquipe()}
+  catch(err){$("#pMsg").textContent=err.message}});
 
 // ---------- relatório ----------
 function renderRelatorio(){$("#rtitulo").textContent=`Relatório de ${nomeMes(comp)}`;const r=P.relatorio;
