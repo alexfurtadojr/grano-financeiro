@@ -701,6 +701,8 @@ $("#tlanc").addEventListener("click",async e=>{
 });
 
 // ---------- conferência ----------
+const NOME_SAIDA={extras_equipe:"Extras equipe",gas:"Gás",insumos_outros:"Mercado / insumos",hortifruti:"Hortifruti",bebidas:"Bebidas",embalagens:"Embalagens",limpeza:"Limpeza",manutencao:"Manutenção",retirada:"Retirada do dono",variaveis_outros:"Outras despesas"};
+function gruposSaida(L){const g={};L.forEach(x=>{const k=x.categoria_id||"variaveis_outros";(g[k]=g[k]||{nome:NOME_SAIDA[k]||k,total:0,itens:[]});g[k].total+=N(x.valor);g[k].itens.push(x)});return Object.values(g).sort((a,b)=>b.total-a.total)}
 function renderCaixa(){
   const F=P.fechamentos||[];
   if(!F.length){$("#tcaixa").innerHTML='<div class="empty">Sem noites com venda neste mês.</div>';return}
@@ -724,9 +726,8 @@ function renderCaixa(){
       <span>Carteira Multi (Pix on-line): <b>${brl(m.pix_online)}</b>${m.pix_online_pedidos!=null?` (${m.pix_online_pedidos} ped.)`:""}</span>
       <span>iFood on-line: <b>${brl(m.ifood_online)}</b>${m.ifood_online_pedidos!=null?` (${m.ifood_online_pedidos} ped.)`:""}</span>
       <span>Motoboys: <b>${mo?`${mo.qtd!=null?mo.qtd+" · ":""}${brl(mo.total)}`:"–"}</b>${mo&&mo.total?` <span class="hint">(${brl(mo.din)} dinheiro${mo.pix?" · "+brl(mo.pix)+" Pix":""})</span>`:""}</span>
-      <span>Outras saídas: <b>${brl(outras.reduce((s,x)=>s+N(x.valor),0))}</b></span></div>
+      ${gruposSaida(outras).map(g=>`<span>${esc(g.nome)}: <b>${brl(g.total)}</b> <span class="hint">(${g.itens.map(x=>`${esc(x.descricao)} ${brl(x.valor)}${x.forma?" "+x.forma:""}`).join(" · ")})</span></span>`).join("")}</div>
       ${f?`<div class="hint">${f.troco_inicial!=null?`Troco inicial ${brl(f.troco_inicial)} · `:""}${mo?`Taxas de entrega no Multi ${brl(m.taxas_entrega)} · `:""}${m.mesas_sem_forma_qtd?`${m.mesas_sem_forma_qtd} mesa(s) sem forma no Multi · `:""}${f.faturados&&f.faturados.length?`Faturados: ${f.faturados.map(x=>esc(x.empresa)+" "+brl(x.valor)).join(", ")} · `:""}${f.cancelamentos?"Cancel.: "+esc(f.cancelamentos)+" · ":""}${f.observacoes?esc(f.observacoes)+" · ":""}Fechado por ${esc(f.autor||"—")}</div>
-      ${outras.length?`<div class="hint">${outras.map(x=>`${esc(x.descricao)} ${brl(x.valor)}${x.forma?" ("+x.forma+")":""}`).join(" · ")}</div>`:""}
       <div><button class="btn ${f.conferido?"ghost":""} small" data-conf="${c.dia}" data-ok="${f.conferido?0:1}">${f.conferido?"Reabrir":"Marcar como conferido"}</button></div>`:""}</div>`}).join("");
 }
 $("#tcaixa").addEventListener("click",async e=>{const b=e.target.closest("[data-conf]");if(!b)return;b.disabled=true;
