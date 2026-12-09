@@ -706,20 +706,27 @@ function renderCaixa(){
   if(!F.length){$("#tcaixa").innerHTML='<div class="empty">Sem noites com venda neste mês.</div>';return}
   const dif=v=>v==null?"–":Math.abs(N(v))<20?`<span class="pos">${brl(v)}</span>`:`<span class="neg">${brl(v)}</span>`;
   $("#tcaixa").innerHTML=F.map(c=>{const m=c.multi||{},f=c.fechamento;
+    const S=c.saidas_do_dia||[],outras=S.filter(x=>x.categoria_id!=="motoboy_diaria");
+    let mo=null;
+    if(c.motoboys)mo={qtd:c.motoboys.qtd,total:N(c.motoboys.total),pix:N(c.motoboys.pix),din:N(c.motoboys.total)-N(c.motoboys.pix)};
+    else if(f){const md=S.filter(x=>x.categoria_id==="motoboy_diaria");const tot=md.reduce((s,x)=>s+N(x.valor),0)+N(f.taxas_pagas_dinheiro)+N(f.taxas_pagas_pix);
+      if(tot){const pix=md.filter(x=>x.forma==="pix").reduce((s,x)=>s+N(x.valor),0)+N(f.taxas_pagas_pix);const q=(md.map(x=>String(x.descricao).match(/^(\d+)/)).find(Boolean)||[])[1];mo={qtd:q!=null?+q:null,total:tot,pix,din:tot-pix}}}
     const st=!f?'<span class="chip warn">Sem fechamento</span>':f.conferido?'<span class="chip ok">Conferido</span>':'<span class="chip info">A conferir</span>';
     return`<div class="conf"><div class="linha"><b>${semana(c.dia)} ${fmtData(c.dia)}</b><span>${st}</span></div>
       <div class="kv"><span>Multi: <b>${brl(m.total)}</b> (${m.pedidos||0} ped.)</span>
       <span>Dinheiro esperado: <b>${c.dinheiro_esperado!=null?brl(c.dinheiro_esperado):"–"}</b></span>
       <span>Dinheiro contado: <b>${f&&f.dinheiro!=null?brl(f.dinheiro):"–"}</b></span>
       <span>Diferença dinheiro: <b>${dif(c.diferenca_dinheiro)}</b></span>
-      <span>Cartão Multi: <b>${brl(m.cartao)}</b></span>
-      <span>Stone + Sky: <b>${f&&(f.cartao_stone!=null||f.cartao_sky!=null)?brl(N(f.cartao_stone)+N(f.cartao_sky)):"–"}</b></span>
+      <span>Cartão esperado (pedidos): <b>${brl(m.cartao)}</b></span>
+      <span>Stone: <b>${f&&f.cartao_stone!=null?brl(f.cartao_stone):"–"}</b></span>
+      <span>Sky: <b>${f&&f.cartao_sky!=null?brl(f.cartao_sky):"–"}</b></span>
       <span>Diferença cartão: <b>${dif(c.diferenca_cartao)}</b></span>
       <span>Carteira Multi (Pix on-line): <b>${brl(m.pix_online)}</b>${m.pix_online_pedidos!=null?` (${m.pix_online_pedidos} ped.)`:""}</span>
       <span>iFood on-line: <b>${brl(m.ifood_online)}</b>${m.ifood_online_pedidos!=null?` (${m.ifood_online_pedidos} ped.)`:""}</span>
-      <span>Saídas: <b>${brl((c.saidas_do_dia||[]).reduce((s,x)=>s+N(x.valor),0))}</b></span></div>
-      ${f?`<div class="hint">${f.troco_inicial!=null?`Troco inicial ${brl(f.troco_inicial)} · `:""}${c.motoboys?`${c.motoboys.qtd??"?"} motoboy(s): ${brl(c.motoboys.total)} pagos${N(c.motoboys.pix)?` (${brl(c.motoboys.pix)} no Pix)`:""}, taxas do Multi ${brl(c.motoboys.taxas_multi)} · `:N(f.taxas_pagas_dinheiro)+N(f.taxas_pagas_pix)?`Taxas pagas ${brl(N(f.taxas_pagas_dinheiro)+N(f.taxas_pagas_pix))} · `:""}${m.mesas_sem_forma_qtd?`${m.mesas_sem_forma_qtd} mesa(s) sem forma no Multi · `:""}${f.faturados&&f.faturados.length?`Faturados: ${f.faturados.map(x=>esc(x.empresa)+" "+brl(x.valor)).join(", ")} · `:""}${f.cancelamentos?"Cancel.: "+esc(f.cancelamentos)+" · ":""}${f.observacoes?esc(f.observacoes)+" · ":""}Fechado por ${esc(f.autor||"—")}</div>
-      ${(c.saidas_do_dia||[]).length?`<div class="hint">${c.saidas_do_dia.map(x=>`${esc(x.descricao)} ${brl(x.valor)}${x.forma?" ("+x.forma+")":""}`).join(" · ")}</div>`:""}
+      <span>Motoboys: <b>${mo?`${mo.qtd!=null?mo.qtd+" · ":""}${brl(mo.total)}`:"–"}</b>${mo&&mo.total?` <span class="hint">(${brl(mo.din)} dinheiro${mo.pix?" · "+brl(mo.pix)+" Pix":""})</span>`:""}</span>
+      <span>Outras saídas: <b>${brl(outras.reduce((s,x)=>s+N(x.valor),0))}</b></span></div>
+      ${f?`<div class="hint">${f.troco_inicial!=null?`Troco inicial ${brl(f.troco_inicial)} · `:""}${mo?`Taxas de entrega no Multi ${brl(m.taxas_entrega)} · `:""}${m.mesas_sem_forma_qtd?`${m.mesas_sem_forma_qtd} mesa(s) sem forma no Multi · `:""}${f.faturados&&f.faturados.length?`Faturados: ${f.faturados.map(x=>esc(x.empresa)+" "+brl(x.valor)).join(", ")} · `:""}${f.cancelamentos?"Cancel.: "+esc(f.cancelamentos)+" · ":""}${f.observacoes?esc(f.observacoes)+" · ":""}Fechado por ${esc(f.autor||"—")}</div>
+      ${outras.length?`<div class="hint">${outras.map(x=>`${esc(x.descricao)} ${brl(x.valor)}${x.forma?" ("+x.forma+")":""}`).join(" · ")}</div>`:""}
       <div><button class="btn ${f.conferido?"ghost":""} small" data-conf="${c.dia}" data-ok="${f.conferido?0:1}">${f.conferido?"Reabrir":"Marcar como conferido"}</button></div>`:""}</div>`}).join("");
 }
 $("#tcaixa").addEventListener("click",async e=>{const b=e.target.closest("[data-conf]");if(!b)return;b.disabled=true;
