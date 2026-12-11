@@ -559,7 +559,7 @@ $("#fxEqAdd").addEventListener("click",e=>{const b=e.target.closest("[data-eq]")
 function montarPend(acertos){const A=acertos||[];
   const L=PESSOAS.filter(p=>N(p.saldo)>0.004||A.some(a=>a.pessoa_id===p.pessoa_id));
   $("#fxPend").innerHTML=L.length?L.map(p=>{const a=A.find(x=>x.pessoa_id===p.pessoa_id)||{};
-    return`<div class="pdrow" data-id="${p.pessoa_id}"><div class="nm"><b>${esc(p.nome)}</b> <span class="hint">em aberto ${brl(p.saldo)}${p.aberto_desde?" desde "+fmtData(p.aberto_desde):""}</span></div>
+    return`<div class="pdrow" data-id="${p.pessoa_id}"><div class="nm"><b>${esc(p.nome)}</b> <span class="hint">total em aberto ${brl(p.saldo)}</span>${(p.abertos||[]).length?`<br><span class="hint">${p.abertos.map(a=>`${semana(a.data)} ${fmtData(a.data)}: ${brl(a.valor)}`).join(" · ")}</span>`:""}</div>
       <div class="field"><label>Pago hoje</label><input class="aV" inputmode="decimal" placeholder="0,00" value="${a.valor!=null?fmtIn(a.valor):""}"></div>
       <div class="field"><label>Forma</label><select class="aF"><option value="dinheiro">Dinheiro</option><option value="pix"${a.forma==="pix"?" selected":""}>Pix</option></select></div>
       <button type="button" class="btn ghost small" data-tudo="${N(p.saldo)}">Pagar tudo</button></div>`}).join(""):'<div class="hint">Ninguém com valor em aberto.</div>';
@@ -812,7 +812,8 @@ function renderEquipe(){if(!EQD)return;const P2=EQD.pessoas||[],M=EQD.movimentos
   const ab=P2.filter(p=>Math.abs(N(p.saldo))>0.004);
   $("#teq").innerHTML=(ab.length?ab.map(p=>{const mv=M.filter(m=>m.pessoa_id===p.id).slice(0,8);
     return`<div class="conf"><div class="linha"><b>${esc(p.nome)}</b> <span>${N(p.saldo)>0?`a pagar <b class="neg">${brl(p.saldo)}</b>`:`<span class="pos">pago a mais ${brl(-N(p.saldo))}</span>`}</span></div>
-      <div class="hint">${mv.map(m=>`${fmtData(m.data)} ${m.tipo==="ganho"?"ganhou":"recebeu"} ${brl(m.valor)}${m.forma?" ("+m.forma+")":""}`).join(" · ")}</div>
+      ${(p.abertos||[]).length?`<div><b>Em aberto por noite:</b> ${p.abertos.map(a=>`${semana(a.data)} ${fmtData(a.data)} <b>${brl(a.valor)}</b>`).join(" · ")}</div>`:""}
+      <div class="hint">Últimos movimentos: ${mv.map(m=>`${fmtData(m.data)} ${m.tipo==="ganho"?"ganhou":"recebeu"} ${brl(m.valor)}${m.forma?" ("+m.forma+")":""}`).join(" · ")}</div>
       <form class="g3" data-pag="${p.id}"><input class="pv" inputmode="decimal" placeholder="Valor pago" value="${N(p.saldo)>0?fmtIn(p.saldo):""}"><select class="pf"><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option></select><input class="pd" type="date" value="${hoje()}"><button class="btn small" type="submit">Registrar pagamento</button></form></div>`}).join(""):'<div class="empty">Ninguém com valor em aberto.</div>');
   $("#tpessoas").innerHTML=`<thead><tr><th>Nome</th><th>Função</th><th>Nome no Pix</th><th>Saldo</th><th></th></tr></thead><tbody>`+P2.map(p=>`<tr><td>${esc(p.nome)}</td><td>${p.funcao==="motoboy"?"Motoboy":"Extra"}</td><td>${esc(p.nome_completo||"")}</td><td>${brl(p.saldo)}</td>
     <td><button class="btn ghost small" data-pat="${p.id}" data-v="${p.ativo?0:1}">${p.ativo?"Desativar":"Reativar"}</button></td></tr>`).join("")+`</tbody>`}
