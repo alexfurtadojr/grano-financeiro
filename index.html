@@ -552,8 +552,14 @@ function linhaEq(e){const d=document.createElement("div");d.className="eqrow";d.
     <div class="ab"></div>
     <button type="button" class="x" aria-label="Remover">✕</button>`;
   d.querySelector(".eG").value=fmtIn(e.ganho);d.querySelector(".eD").value=fmtIn(e.pago_dinheiro);d.querySelector(".eP").value=fmtIn(e.pago_pix);
-  const upd=()=>{const g=num(d.querySelector(".eG").value)||0,pd=num(d.querySelector(".eD").value)||0,px=num(d.querySelector(".eP").value)||0,ab=g-pd-px;
-    d.querySelector(".ab").innerHTML=ab>0.004?`Em aberto: <b class="neg">${brl(ab)}</b>`:ab<-0.004?`<span class="neg">Pago a mais ${brl(-ab)}</span>`:g?'<span class="pos">Quitado</span>':"";resumoFx()};
+  const sAnt=N(p.saldo),cred=Math.max(0,-sAnt),velho=Math.max(0,sAnt);
+  const upd=()=>{const g=num(d.querySelector(".eG").value)||0,pd=num(d.querySelector(".eD").value)||0,px=num(d.querySelector(".eP").value)||0;
+    const usaCred=Math.min(cred,g),ab=g-pd-px-usaCred,nc=usaCred?` <span class="hint">(desconta ${brl(usaCred)} adiantado)</span>`:"";let t="";
+    if(ab>0.004)t=`Em aberto: <b class="neg">${brl(ab)}</b>${nc}`;
+    else if(ab<-0.004){const exc=-ab;t=velho>0.004?`<span class="pos">Pagou ${brl(exc)} a mais: abate dias anteriores${exc>velho+0.004?` e ${brl(exc-velho)} fica adiantado`:""}</span>`:`<span class="pos">Pagou ${brl(exc)} a mais: fica adiantado (desconta nos próximos dias)</span>`}
+    else if(g||pd||px)t=`<span class="pos">Quitado</span>${nc}`;
+    if(!g&&!pd&&!px&&cred)t=`<span class="hint">Tem ${brl(cred)} adiantado</span>`;
+    d.querySelector(".ab").innerHTML=t;resumoFx()};
   d.querySelectorAll("input").forEach(i=>i.addEventListener("input",upd));
   d.querySelector(".x").addEventListener("click",()=>{d.remove();montarEqAdd();resumoFx()});
   upd();return d}
@@ -564,6 +570,8 @@ $("#fxEqAdd").addEventListener("click",e=>{const b=e.target.closest("[data-eq]")
   const r=linhaEq({pessoa_id:+b.dataset.eq});$("#fxEq").append(r);r.querySelector(".eG").focus();montarEqAdd();resumoFx()});
 function montarPend(acertos){const A=acertos||[];
   const L=PESSOAS.filter(p=>N(p.saldo)>0.004||A.some(a=>a.pessoa_id===p.pessoa_id));
+  const ADI=PESSOAS.filter(p=>N(p.saldo)<-0.004&&!A.some(a=>a.pessoa_id===p.pessoa_id));
+  const adiHtml=ADI.map(p=>`<div class="pdp"><div class="pdh"><b>${esc(p.nome)}</b> <span>recebeu adiantado <b class="pos">${brl(-N(p.saldo))}</b> (deve à casa) — será descontado no próximo dia que trabalhar</span></div></div>`).join("");
   $("#fxPend").innerHTML=L.length?L.map(p=>{const AP=A.filter(x=>x.pessoa_id===p.pessoa_id);
     let noites=(p.abertos||[]).map(a=>({data:a.data,aberto:N(a.valor)}));
     AP.filter(a=>a.ref_data&&!noites.some(n=>n.data===a.ref_data)).forEach(a=>noites.push({data:a.ref_data,aberto:0}));
@@ -578,8 +586,12 @@ function montarPend(acertos){const A=acertos||[];
       ${noites.map((n,i)=>{const pago=AP.filter(a=>a.ref_data===n.data).reduce((s,a)=>s+N(a.valor),0)+(i===0?semRef:0);
         return`<div class="pdn"><span>${n.data?`${semana(n.data)} ${fmtData(n.data)}`:"Sem data"} · em aberto <b>${brl(n.aberto)}</b></span>
         <div class="field"><label>Pago hoje</label><input class="aV" data-dia="${n.data||""}" data-max="${n.aberto}" inputmode="decimal" placeholder="0,00" value="${pago?fmtIn(pago):""}"></div></div>`}).join("")}
-    </div>`}).join(""):'<div class="hint">Ninguém com valor em aberto.</div>';
-  document.querySelectorAll("#fxPend input,#fxPend select").forEach(i=>i.addEventListener("input",resumoFx))}
+      <div class="hint pdx"></div>
+    </div>`}).join("")+adiHtml:(adiHtml||'<div class="hint">Ninguém com valor em aberto.</div>');
+  const exc=()=>document.querySelectorAll("#fxPend .pdp[data-id]").forEach(b=>{const tot=[...b.querySelectorAll(".aV")].reduce((s,i)=>s+(num(i.value)||0),0);
+    const ab=PESSOAS.find(p=>p.pessoa_id===+b.dataset.id);const x=tot-Math.max(0,N(ab&&ab.saldo));const h=b.querySelector(".pdx");
+    if(h)h.innerHTML=x>0.004?`<span class="pos">Pagou ${brl(x)} a mais que o total em aberto: fica adiantado e desconta nos próximos dias.</span>`:""});
+  document.querySelectorAll("#fxPend input,#fxPend select").forEach(i=>i.addEventListener("input",()=>{exc();resumoFx()}));exc()}
 $("#fxPend").addEventListener("click",e=>{const b=e.target.closest("[data-tudo]");if(!b||fxBloqueado)return;
   b.closest(".pdp").querySelectorAll(".aV").forEach(i=>{if(N(i.dataset.max)>0)i.value=fmtIn(i.dataset.max)});resumoFx()});
 function lerEquipe(){return[...document.querySelectorAll("#fxEq .eqrow")].map(d=>({pessoa_id:+d.dataset.id,ganho:num(d.querySelector(".eG").value)||0,pago_dinheiro:num(d.querySelector(".eD").value)||0,pago_pix:num(d.querySelector(".eP").value)||0})).filter(x=>x.ganho||x.pago_dinheiro||x.pago_pix)}
@@ -611,10 +623,6 @@ $("#ffech").addEventListener("submit",async e=>{e.preventDefault();if(fxBloquead
   const semValor=[...document.querySelectorAll("#fxSaidas .saida")].filter(d=>!num(d.querySelector(".sVal").value));
   if(semValor.length){$("#fxMsg").textContent="Tem saída sem valor. Preencha ou remova.";return}
   const EQ=lerEquipe(),AC=lerAcertos();
-  const errEq=EQ.find(x=>x.pago_dinheiro+x.pago_pix>x.ganho+0.004);
-  if(errEq){$("#fxMsg").textContent=`${pNome(errEq.pessoa_id)}: o pago hoje é maior que o ganho. Se é pagamento de dia anterior, use "Pendências de outros dias".`;return}
-  const acMais=AC.find(x=>x.ref_data&&x.valor>x.max+0.004);
-  if(acMais){$("#fxMsg").textContent=`${pNome(acMais.pessoa_id)}: o pago de ${fmtData(acMais.ref_data)} (${brl(acMais.valor)}) é maior que o aberto daquela noite (${brl(acMais.max)}).`;return}
   AC.forEach(x=>delete x.max);
   const semGanho=EQ.find(x=>!x.ganho);if(semGanho){$("#fxMsg").textContent=`${pNome(semGanho.pessoa_id)}: informe quanto ganhou hoje.`;return}
   const p={dia,troco_inicial:num($("#fxTroco").value),dinheiro:contado,cartao_stone:num($("#fxStone").value),cartao_sky:num($("#fxSky").value),
@@ -832,7 +840,7 @@ async function carregarEquipe(){try{EQD=await rpc("fin_app_equipe");renderEquipe
 function renderEquipe(){if(!EQD)return;const P2=EQD.pessoas||[],M=EQD.movimentos||[];
   const ab=P2.filter(p=>Math.abs(N(p.saldo))>0.004);
   $("#teq").innerHTML=(ab.length?ab.map(p=>{const mv=M.filter(m=>m.pessoa_id===p.id).slice(0,8);
-    return`<div class="conf"><div class="linha"><b>${esc(p.nome)}</b> <span>${N(p.saldo)>0?`a pagar <b class="neg">${brl(p.saldo)}</b>`:`<span class="pos">pago a mais ${brl(-N(p.saldo))}</span>`}</span></div>
+    return`<div class="conf"><div class="linha"><b>${esc(p.nome)}</b> <span>${N(p.saldo)>0?`a pagar <b class="neg">${brl(p.saldo)}</b>`:`<span class="pos">adiantado ${brl(-N(p.saldo))} (deve à casa, desconta nos próximos dias)</span>`}</span></div>
       ${(p.abertos||[]).length?`<div><b>Em aberto por noite:</b> ${p.abertos.map(a=>`${semana(a.data)} ${fmtData(a.data)} <b>${brl(a.valor)}</b>`).join(" · ")}</div>`:""}
       <div class="hint">Últimos movimentos: ${mv.map(m=>`${fmtData(m.data)} ${m.tipo==="ganho"?"ganhou":"recebeu"} ${brl(m.valor)}${m.forma?" ("+m.forma+")":""}`).join(" · ")}</div>
       <form class="g3" data-pag="${p.id}"><input class="pv" inputmode="decimal" placeholder="Valor pago" value="${N(p.saldo)>0?fmtIn(p.saldo):""}"><select class="pf"><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option></select><input class="pd" type="date" value="${hoje()}"><button class="btn small" type="submit">Registrar pagamento</button></form></div>`}).join(""):'<div class="empty">Ninguém com valor em aberto.</div>');
