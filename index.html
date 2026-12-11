@@ -138,6 +138,12 @@ legend{font-weight:600;padding:0 6px}
 .eqadd{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .eqadd .lbl{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-right:4px}
 @media (max-width:640px){.eqrow{grid-template-columns:1fr 1fr}.eqrow .nm{grid-column:1/-1;padding:0}.pdrow{grid-template-columns:1fr 1fr}.pdrow .nm{grid-column:1/-1}}
+
+.pdp{display:grid;gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px}
+.pdh{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.pdh select{width:auto}
+.pdn{display:grid;grid-template-columns:1fr minmax(110px,180px);gap:8px;align-items:end;padding-left:8px}
+.pdn>span{padding-bottom:9px}
 </style>
 </head>
 <body>
@@ -558,15 +564,27 @@ $("#fxEqAdd").addEventListener("click",e=>{const b=e.target.closest("[data-eq]")
   const r=linhaEq({pessoa_id:+b.dataset.eq});$("#fxEq").append(r);r.querySelector(".eG").focus();montarEqAdd();resumoFx()});
 function montarPend(acertos){const A=acertos||[];
   const L=PESSOAS.filter(p=>N(p.saldo)>0.004||A.some(a=>a.pessoa_id===p.pessoa_id));
-  $("#fxPend").innerHTML=L.length?L.map(p=>{const a=A.find(x=>x.pessoa_id===p.pessoa_id)||{};
-    return`<div class="pdrow" data-id="${p.pessoa_id}"><div class="nm"><b>${esc(p.nome)}</b> <span class="hint">total em aberto ${brl(p.saldo)}</span>${(p.abertos||[]).length?`<br><span class="hint">${p.abertos.map(a=>`${semana(a.data)} ${fmtData(a.data)}: ${brl(a.valor)}`).join(" · ")}</span>`:""}</div>
-      <div class="field"><label>Pago hoje</label><input class="aV" inputmode="decimal" placeholder="0,00" value="${a.valor!=null?fmtIn(a.valor):""}"></div>
-      <div class="field"><label>Forma</label><select class="aF"><option value="dinheiro">Dinheiro</option><option value="pix"${a.forma==="pix"?" selected":""}>Pix</option></select></div>
-      <button type="button" class="btn ghost small" data-tudo="${N(p.saldo)}">Pagar tudo</button></div>`}).join(""):'<div class="hint">Ninguém com valor em aberto.</div>';
+  $("#fxPend").innerHTML=L.length?L.map(p=>{const AP=A.filter(x=>x.pessoa_id===p.pessoa_id);
+    let noites=(p.abertos||[]).map(a=>({data:a.data,aberto:N(a.valor)}));
+    AP.filter(a=>a.ref_data&&!noites.some(n=>n.data===a.ref_data)).forEach(a=>noites.push({data:a.ref_data,aberto:0}));
+    if(!noites.length&&AP.length)noites=[{data:null,aberto:0}];
+    noites.sort((a,b)=>String(a.data).localeCompare(String(b.data)));
+    const semRef=AP.filter(a=>!a.ref_data).reduce((s,a)=>s+N(a.valor),0);
+    const forma=(AP[0]||{}).forma||"dinheiro";
+    return`<div class="pdp" data-id="${p.pessoa_id}">
+      <div class="pdh"><b>${esc(p.nome)}</b> <span>total em aberto <b class="neg">${brl(p.saldo)}</b></span>
+        <select class="aF" aria-label="Forma do pagamento"><option value="dinheiro">Dinheiro</option><option value="pix"${forma==="pix"?" selected":""}>Pix</option></select>
+        <button type="button" class="btn ghost small" data-tudo="1">Pagar tudo</button></div>
+      ${noites.map((n,i)=>{const pago=AP.filter(a=>a.ref_data===n.data).reduce((s,a)=>s+N(a.valor),0)+(i===0?semRef:0);
+        return`<div class="pdn"><span>${n.data?`${semana(n.data)} ${fmtData(n.data)}`:"Sem data"} · em aberto <b>${brl(n.aberto)}</b></span>
+        <div class="field"><label>Pago hoje</label><input class="aV" data-dia="${n.data||""}" data-max="${n.aberto}" inputmode="decimal" placeholder="0,00" value="${pago?fmtIn(pago):""}"></div></div>`}).join("")}
+    </div>`}).join(""):'<div class="hint">Ninguém com valor em aberto.</div>';
   document.querySelectorAll("#fxPend input,#fxPend select").forEach(i=>i.addEventListener("input",resumoFx))}
-$("#fxPend").addEventListener("click",e=>{const b=e.target.closest("[data-tudo]");if(!b||fxBloqueado)return;b.closest(".pdrow").querySelector(".aV").value=fmtIn(b.dataset.tudo);resumoFx()});
+$("#fxPend").addEventListener("click",e=>{const b=e.target.closest("[data-tudo]");if(!b||fxBloqueado)return;
+  b.closest(".pdp").querySelectorAll(".aV").forEach(i=>{if(N(i.dataset.max)>0)i.value=fmtIn(i.dataset.max)});resumoFx()});
 function lerEquipe(){return[...document.querySelectorAll("#fxEq .eqrow")].map(d=>({pessoa_id:+d.dataset.id,ganho:num(d.querySelector(".eG").value)||0,pago_dinheiro:num(d.querySelector(".eD").value)||0,pago_pix:num(d.querySelector(".eP").value)||0})).filter(x=>x.ganho||x.pago_dinheiro||x.pago_pix)}
-function lerAcertos(){return[...document.querySelectorAll("#fxPend .pdrow")].map(d=>({pessoa_id:+d.dataset.id,valor:num(d.querySelector(".aV").value)||0,forma:d.querySelector(".aF").value})).filter(x=>x.valor>0)}
+function lerAcertos(){return[...document.querySelectorAll("#fxPend .pdp")].flatMap(d=>{const f=d.querySelector(".aF").value;
+  return[...d.querySelectorAll(".aV")].map(i=>({pessoa_id:+d.dataset.id,valor:num(i.value)||0,forma:f,ref_data:i.dataset.dia||"",max:N(i.dataset.max)}))}).filter(x=>x.valor>0)}
 async function carregarFechamento(){
   const dia=diaFx();if(!dia)return;
   $("#fxMsg").textContent="";
@@ -595,6 +613,9 @@ $("#ffech").addEventListener("submit",async e=>{e.preventDefault();if(fxBloquead
   const EQ=lerEquipe(),AC=lerAcertos();
   const errEq=EQ.find(x=>x.pago_dinheiro+x.pago_pix>x.ganho+0.004);
   if(errEq){$("#fxMsg").textContent=`${pNome(errEq.pessoa_id)}: o pago hoje é maior que o ganho. Se é pagamento de dia anterior, use "Pendências de outros dias".`;return}
+  const acMais=AC.find(x=>x.ref_data&&x.valor>x.max+0.004);
+  if(acMais){$("#fxMsg").textContent=`${pNome(acMais.pessoa_id)}: o pago de ${fmtData(acMais.ref_data)} (${brl(acMais.valor)}) é maior que o aberto daquela noite (${brl(acMais.max)}).`;return}
+  AC.forEach(x=>delete x.max);
   const semGanho=EQ.find(x=>!x.ganho);if(semGanho){$("#fxMsg").textContent=`${pNome(semGanho.pessoa_id)}: informe quanto ganhou hoje.`;return}
   const p={dia,troco_inicial:num($("#fxTroco").value),dinheiro:contado,cartao_stone:num($("#fxStone").value),cartao_sky:num($("#fxSky").value),
     mesas_sem_forma:num($("#fxMesas").value),
