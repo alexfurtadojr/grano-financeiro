@@ -144,6 +144,20 @@ legend{font-weight:600;padding:0 6px}
 .pdh select{width:auto}
 .pdn{display:grid;grid-template-columns:1fr minmax(110px,180px);gap:8px;align-items:end;padding-left:8px}
 .pdn>span{padding-bottom:9px}
+
+.ask{display:flex;gap:8px;padding:10px}
+.ask input{flex:1}
+#v-hoje .grid2{align-items:start}
+.al{display:flex;gap:8px;align-items:flex-start;padding:8px 12px;border-radius:8px;margin-bottom:6px;font-size:.92rem}
+.al.alto{background:var(--bad-bg);color:var(--bad)}.al.medio{background:var(--warn-bg);color:var(--warn)}.al.baixo{background:var(--accent-soft);color:var(--accent)}
+.hk{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:8px 0}
+.hk div{display:grid;gap:2px}.hk .l{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}.hk .v{font-weight:700;font-size:1.15rem;font-variant-numeric:tabular-nums}.hk .s{font-size:.8rem;color:var(--muted)}
+.bar{height:8px;background:var(--line);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.lst{display:grid;gap:4px;font-size:.92rem}.lst .r{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:4px 0}
+.hb{display:grid;grid-template-columns:44px 1fr 90px;gap:8px;align-items:center;font-size:.85rem}.hb .t{height:10px;background:var(--accent);border-radius:3px}
+details.dt summary{cursor:pointer;font-weight:600}
+.dtc{display:grid;gap:16px;margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.dtc h4{margin:0 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -163,6 +177,25 @@ legend{font-weight:600;padding:0 6px}
 
 <main class="wrap">
   <div id="conn" class="status" role="status"></div>
+
+  <!-- HOJE (dono) -->
+  <section class="view" id="v-hoje" hidden>
+    <form class="panel ask" id="fask"><input id="askTxt" placeholder="Pergunte: quanto passou na Sky ontem? quanto o Anderson tem pendente?" autocomplete="off"><button class="btn" id="askBtn">Perguntar</button></form>
+    <div class="ai panel" id="askOut" hidden></div>
+    <div id="hAlertas"></div>
+    <div class="grid2">
+      <div class="panel" id="hOntem"></div>
+      <div class="panel" id="hMes"></div>
+    </div>
+    <div class="grid2">
+      <div class="panel" id="hContas"></div>
+      <div class="panel" id="hEquipe"></div>
+    </div>
+    <details class="panel dt" id="hVendas"><summary>Vendas: semana, canais, horários, produtos, cupons e bairros</summary><div class="dtc"></div></details>
+    <details class="panel dt" id="hCompras"><summary>Compras e custos</summary><div class="dtc"></div></details>
+    <details class="panel dt" id="hEqMes"><summary>Equipe no mês e motoboy por entrega</summary><div class="dtc"></div></details>
+    <div class="hint" id="hAtual"></div>
+  </section>
 
   <!-- ENTRAR -->
   <section class="view" id="v-login" hidden>
@@ -477,14 +510,14 @@ async function iniciar(){
   try{EU=await rpc("fin_eu")}catch(e){EU=null}
   if(!EU){$("#conn").textContent="Este usuário não tem acesso ou foi desativado.";await sb.auth.signOut();mostrar("login");return}
   $("#quem").textContent=EU.nome;$("#topo-dir").hidden=false;
-  VIEWS=EU.papel==="dono"?["painel","lancar","lancamentos","caixa","fechar","relatorio","equipe","ajustes"]:["fechar"];
-  const NOMES={painel:"Painel",lancar:"Lançar",lancamentos:"Lançamentos",caixa:"Conferência",fechar:"Fechar caixa",relatorio:"Relatório",equipe:"Equipe",ajustes:"Ajustes"};
+  VIEWS=EU.papel==="dono"?["hoje","painel","lancar","lancamentos","caixa","fechar","relatorio","equipe","ajustes"]:["fechar"];
+  const NOMES={hoje:"Hoje",painel:"Painel",lancar:"Lançar",lancamentos:"Lançamentos",caixa:"Conferência",fechar:"Fechar caixa",relatorio:"Relatório",equipe:"Equipe",ajustes:"Ajustes"};
   $("#abas").innerHTML=VIEWS.map(v=>`<a href="#${v}" data-v="${v}">${NOMES[v]}</a>`).join("");
   $("#abas").hidden=VIEWS.length<2;
   $("#subtitulo").textContent=EU.papel==="dono"?"Financeiro":"Fechamento de caixa";
   route();
   montarFechamento();
-  if(EU.papel==="dono"){carregar();carregarUsuarios();carregarEquipe()}
+  if(EU.papel==="dono"){carregarHoje();carregar();carregarUsuarios();carregarEquipe()}
 }
 
 // ================= FECHAMENTO DE CAIXA =================
@@ -854,6 +887,85 @@ $("#tpessoas").addEventListener("click",async e=>{const b=e.target.closest("[dat
 $("#fpessoa").addEventListener("submit",async e=>{e.preventDefault();
   try{await rpc("fin_app_equipe_salvar",{p:{nome:$("#pNome").value,funcao:$("#pFuncao").value,nome_completo:$("#pPix").value}});$("#pMsg").textContent="Adicionado.";$("#fpessoa").reset();carregarEquipe()}
   catch(err){$("#pMsg").textContent=err.message}});
+
+// ---------- hoje ----------
+let H=null;
+async function carregarHoje(){try{H=await rpc("fin_app_hoje");renderHoje()}catch(e){$("#hAlertas").innerHTML=`<div class="al alto">${esc(e.message)}</div>`}}
+const varp=(a,b)=>N(b)?((N(a)-N(b))/N(b)):null;
+const chipV=v=>v==null?"":`<span class="chip ${v>=0?"ok":"bad"}">${v>=0?"▲":"▼"} ${pct(Math.abs(v))}</span>`;
+const kpi=(l,v,s)=>`<div><span class="l">${l}</span><span class="v">${v}</span>${s?`<span class="s">${s}</span>`:""}</div>`;
+const difc=v=>v==null?"–":Math.abs(N(v))<20?`<span class="pos">${brl(v)}</span>`:`<span class="neg">${brl(v)}</span>`;
+function lista(L,f){return L&&L.length?`<div class="lst">${L.map(f).join("")}</div>`:'<div class="hint">Sem dados.</div>'}
+function renderHoje(){if(!H)return;const c=H.conf||{},m=c.multi||{},f=c.fechamento,eq=c.equipe,M=H.mes||{};
+  $("#hAlertas").innerHTML=(H.alertas||[]).map(a=>`<div class="al ${a.nivel}">${a.nivel==="alto"?"⚠️":a.nivel==="medio"?"•":"ℹ️"} ${esc(a.texto)}</div>`).join("");
+  const sp=H.semana_passada||{};
+  $("#hOntem").innerHTML=`<h3>${semana(H.dia)} ${fmtData(H.dia)}</h3>
+    <div class="hk">${kpi("Faturamento",brl0(m.total),`${m.pedidos||0} pedidos ${chipV(varp(m.total,sp.total))}<br>${semana(sp.dia||H.dia)} anterior: ${brl0(sp.total)}`)}
+      ${kpi("Ticket médio",m.pedidos?brl(N(m.total)/m.pedidos):"–","")}
+      ${kpi("Carteira Multi",brl0(m.pix_online),`${m.pix_online_pedidos||0} ped. Pix on-line`)}
+      ${kpi("iFood on-line",brl0(m.ifood_online),`${m.ifood_online_pedidos||0} ped.`)}</div>
+    <div class="lst">
+      <div class="r"><span>Cartão esperado (pedidos)</span><b>${brl(m.cartao)}</b></div>
+      <div class="r"><span>Stone / Sky</span><b>${f?`${brl(f.cartao_stone)} / ${brl(f.cartao_sky)}`:"–"}</b></div>
+      <div class="r"><span>Diferença cartão</span><b>${difc(c.diferenca_cartao)}</b></div>
+      <div class="r"><span>Dinheiro esperado / contado</span><b>${c.dinheiro_esperado!=null?brl(c.dinheiro_esperado):"–"} / ${f&&f.dinheiro!=null?brl(f.dinheiro):"–"}</b></div>
+      <div class="r"><span>Diferença dinheiro</span><b>${difc(c.diferenca_dinheiro)}</b></div>
+      ${eq?`<div class="r"><span>Equipe: ganhou / pago na noite</span><b>${brl(N(eq.ganho_motoboys)+N(eq.ganho_extras))} / ${brl(N(eq.pago_dinheiro)+N(eq.pago_pix))}</b></div>`:""}
+      ${!f?'<div class="r"><span class="neg">Fechamento não enviado</span></div>':""}
+    </div>`;
+  const meta=N(M.meta),prog=meta?Math.min(1,N(M.faturamento)/meta):0;
+  const sinal=(v,ok,ruim)=>v==null?"":`<span class="chip ${v<=ok?"ok":v<=ruim?"warn":"bad"}">${String(v).replace(".",",")}%</span>`;
+  $("#hMes").innerHTML=`<h3>Mês até agora · ${nomeMes(M.mes)}</h3>
+    <div class="hk">${kpi("Faturamento",brl0(M.faturamento),`${M.pedidos||0} pedidos · ticket ${brl(M.ticket)}`)}
+      ${kpi("Lucro operacional",brl0(M.lucro),M.lucro_pct!=null?String(M.lucro_pct).replace(".",",")+"% da receita":"")}
+      ${kpi("Retiradas",brl0(M.retiradas),`empréstimo ${brl0(M.emprestimos)}`)}
+      ${kpi("Sobrou",`<span class="${N(M.sobrou)<0?"neg":"pos"}">${brl0(M.sobrou)}</span>`,"depois de empréstimo e retiradas")}</div>
+    <div class="lst">
+      <div class="r"><span>CMV · Mão de obra</span><span>${sinal(M.cmv_pct,35,38)} ${sinal(M.mo_pct,25,30)}</span></div>
+      <div class="r"><span>Ponto de equilíbrio</span><b>${M.ponto_equilibrio?brl0(M.ponto_equilibrio):"–"}${M.pe_atingido_em?` <span class="pos">· atingido em ${fmtData(M.pe_atingido_em)}</span>`:""}</b></div>
+      <div class="r"><span>Custo de compras por pizza</span><b>${M.custo_por_pizza?brl(M.custo_por_pizza):"–"}</b></div>
+    </div>
+    <div style="margin-top:10px;display:grid;gap:6px">
+      <form id="fmeta" style="display:flex;gap:8px;align-items:center"><span class="hint">Meta do mês</span><input id="metaV" inputmode="decimal" style="max-width:140px" value="${meta?fmtIn(meta):""}" placeholder="ex.: 250.000"><button class="btn ghost small">Salvar</button></form>
+      ${meta?`<div class="bar"><i style="width:${(prog*100).toFixed(1)}%"></i></div><div class="hint">${pct(prog)} da meta · faltam ${brl0(Math.max(0,meta-N(M.faturamento)))} em ${M.dias_restantes} dias de funcionamento → <b>${brl0(M.por_dia_para_meta)} por dia</b></div>`:'<div class="hint">Defina uma meta para ver quanto precisa vender por dia.</div>'}
+    </div>`;
+  const C=H.contas||[],tot=C.reduce((s,x)=>s+N(x.valor),0),hj=hoje();
+  const maxF=Math.max(1,...(H.fluxo||[]).map(x=>N(x.saidas)));
+  $("#hContas").innerHTML=`<h3>A pagar nos próximos 15 dias · ${brl0(tot)}</h3>
+    ${lista(C,x=>`<div class="r"><span>${x.vencimento<hj?'<span class="neg">vencida</span> ':""}${fmtData(x.vencimento)} · ${esc(x.descricao)}${x.fornecedor&&!String(x.descricao).includes(x.fornecedor)?` <span class="hint">${esc(x.fornecedor)}</span>`:""}</span><b>${brl(x.valor)}</b></div>`)}
+    <h4 style="margin:12px 0 6px;font-size:.78rem;color:var(--muted);text-transform:uppercase">Saídas previstas por dia</h4>
+    <div style="display:flex;gap:3px;align-items:flex-end;height:60px">${(H.fluxo||[]).map(x=>`<div title="${fmtData(x.dia)}: ${brl(x.saidas)}" style="flex:1;background:${N(x.saidas)?"var(--warn)":"var(--line)"};height:${Math.max(3,N(x.saidas)/maxF*60)}px;border-radius:2px"></div>`).join("")}</div>
+    <div class="hint" style="display:flex;justify-content:space-between"><span>${fmtData((H.fluxo||[{}])[0].dia||hj)}</span><span>${fmtData(((H.fluxo||[]).slice(-1)[0]||{}).dia||hj)}</span></div>
+    <div class="hint">Equipe a pagar hoje: <b>${brl((H.equipe||[]).reduce((s,x)=>s+Math.max(0,N(x.saldo)),0))}</b></div>
+    <h4 style="margin:12px 0 6px;font-size:.78rem;color:var(--muted);text-transform:uppercase">Extratos conferidos até</h4>
+    <div class="lst">${(H.extratos||[]).map(x=>`<div class="r"><span>${esc(x.conta)}</span><b class="${!x.ultimo||x.ultimo<addDias(hj,-3)?"neg":""}">${x.ultimo?fmtData(x.ultimo):"–"}</b></div>`).join("")}</div>`;
+  const E=(H.equipe||[]);
+  $("#hEquipe").innerHTML=`<h3>Equipe a pagar</h3>${lista(E,p=>`<div class="r"><span><b>${esc(p.nome)}</b>${(p.abertos||[]).length?`<br><span class="hint">${p.abertos.map(a=>`${fmtData(a.data)} ${brl(a.valor)}`).join(" · ")}</span>`:""}</span><b class="${N(p.saldo)<0?"pos":"neg"}">${N(p.saldo)<0?"adiantado "+brl(-N(p.saldo)):brl(p.saldo)}</b></div>`)}`;
+  const S=H.semana||{},sa=S.atual||{},sb=S.anterior||{};
+  const maxH=Math.max(1,...(H.horarios||[]).map(x=>x.pedidos));
+  $("#hVendas .dtc").innerHTML=`<div><h4>Últimos 7 dias × 7 anteriores</h4><div class="hk">${kpi("Faturamento",brl0(sa.total),`antes ${brl0(sb.total)} ${chipV(varp(sa.total,sb.total))}`)}${kpi("Pedidos",sa.pedidos||0,`antes ${sb.pedidos||0} ${chipV(varp(sa.pedidos,sb.pedidos))}`)}</div></div>
+    <div><h4>Canais no mês</h4>${lista(H.canais,x=>`<div class="r"><span>${esc(x.canal)} <span class="hint">${x.pedidos} ped.</span></span><b>${brl0(x.valor)}</b></div>`)}</div>
+    <div><h4>Pedidos por horário (30 dias)</h4><div style="display:grid;gap:4px">${(H.horarios||[]).map(x=>`<div class="hb"><span>${x.hora}h</span><div class="t" style="width:${(x.pedidos/maxH*100).toFixed(0)}%"></div><span class="hint">${x.pedidos} · ${brl0(x.valor)}</span></div>`).join("")}</div></div>
+    <div><h4>Mais vendidos no mês</h4>${lista(H.produtos,x=>`<div class="r"><span>${esc(x.nome)}</span><b>${String(x.qtd).replace(".",",")}</b></div>`)}</div>
+    <div><h4>Sabores mais pedidos</h4>${lista(H.sabores,x=>`<div class="r"><span>${esc(x.nome)}</span><b>${x.qtd}</b></div>`)}</div>
+    <div><h4>Quase não saem (no mês × últimos 60 dias)</h4>${lista(H.parados,x=>`<div class="r"><span>${esc(x.nome)}</span><span>${x.qtd_mes} <span class="hint">/ ${x.qtd_60d}</span></span></div>`)}</div>
+    <div><h4>Cupons no mês</h4>${lista(H.cupons,x=>`<div class="r"><span>${esc(x.cupom)} <span class="hint">${x.usos} usos · vendas ${brl0(x.vendas)}</span></span><b>-${brl(x.desconto)}</b></div>`)}</div>
+    <div><h4>Bairros (delivery próprio, mês)</h4>${lista(H.bairros,x=>`<div class="r"><span>${esc(x.bairro)}</span><span>${x.pedidos} <span class="hint">${brl0(x.valor)}</span></span></div>`)}</div>`;
+  const CP=(H.compras||[]);const perda=CP.reduce((s,x)=>s+Math.max(0,N(x.diferenca)),0);
+  $("#hCompras .dtc").innerHTML=`<div><h4>Última cotação: escolhido × menor preço</h4>${CP.length?`<div class="hint" style="margin-bottom:6px">Diferença total para o menor preço: <b>${brl(perda)}</b></div>`:""}${lista(CP,x=>`<div class="r"><span>${esc(x.item)} <span class="hint">${esc(x.escolhido)} ${brl(x.preco)}${N(x.diferenca)>0?` · menor: ${esc(x.menor_forn)} ${brl(x.menor)}`:""}</span></span><b class="${N(x.diferenca)>0?"neg":"pos"}">${N(x.diferenca)>0?"+"+brl(x.diferenca):"menor ✓"}</b></div>`)}</div>
+    <div><h4>Notas a vencer por fornecedor</h4>${lista(Object.values((H.contas||[]).filter(x=>!x.fixa).reduce((g,x)=>{const k=x.fornecedor||x.descricao;(g[k]=g[k]||{n:k,v:0,q:0});g[k].v+=N(x.valor);g[k].q++;return g},{})),x=>`<div class="r"><span>${esc(x.n)} <span class="hint">${x.q} nota(s)</span></span><b>${brl(x.v)}</b></div>`)}</div>
+    <div><h4>Custo de compras por pizza</h4><div class="hk">${kpi("No mês",M.custo_por_pizza?brl(M.custo_por_pizza):"–",`${M.pizzas||0} pizzas/combos vendidos`)}</div><div class="hint">CMV do mês dividido pelas pizzas vendidas. Fica mais preciso no fim do mês.</div></div>`;
+  $("#hEqMes .dtc").innerHTML=`<div><h4>Equipe no mês</h4>${lista(H.equipe_mes,x=>`<div class="r"><span>${esc(x.nome)} <span class="hint">${x.noites} noite(s)</span></span><span>ganhou <b>${brl0(x.ganhou)}</b> · recebeu ${brl0(x.recebeu)}</span></div>`)}</div>
+    <div><h4>Motoboy: custo por entrega</h4>${lista(H.motoboy_entrega,x=>`<div class="r"><span>${semana(x.dia)} ${fmtData(x.dia)} <span class="hint">${brl0(x.custo)} · ${x.entregas} entregas</span></span><b>${x.por_entrega?brl(x.por_entrega):"–"}</b></div>`)}</div>`;
+  $("#hAtual").textContent=`Atualizado às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}.`;
+}
+document.addEventListener("submit",async e=>{if(e.target.id!=="fmeta")return;e.preventDefault();
+  try{await rpc("fin_app_meta",{p_valor:num($("#metaV").value)||0});carregarHoje()}catch(err){alert(err.message)}});
+$("#fask").addEventListener("submit",async e=>{e.preventDefault();const t=$("#askTxt").value.trim();if(!t)return;
+  $("#askBtn").disabled=true;$("#askOut").hidden=false;$("#askOut").innerHTML='<p class="hint">Pensando…</p>';
+  try{const r=await chamarFn("agente",{texto:t});$("#askOut").innerHTML=waHtml(r.resposta||"");carregarHoje()}
+  catch(err){$("#askOut").innerHTML=`<p class="neg">${esc(err.message)}</p>`}finally{$("#askBtn").disabled=false}});
+addEventListener("hashchange",()=>{if((location.hash||"").slice(1)==="hoje"&&EU&&EU.papel==="dono")carregarHoje()});
 
 // ---------- relatório ----------
 function renderRelatorio(){$("#rtitulo").textContent=`Relatório de ${nomeMes(comp)}`;const r=P.relatorio;
