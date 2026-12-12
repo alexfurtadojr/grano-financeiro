@@ -158,6 +158,39 @@ legend{font-weight:600;padding:0 6px}
 details.dt summary{cursor:pointer;font-weight:600}
 .dtc{display:grid;gap:16px;margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
 .dtc h4{margin:0 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+
+.vctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 14px}
+.vnav{display:flex;gap:6px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:var(--surface);border:0;padding:7px 12px;cursor:pointer;color:var(--muted);font:inherit}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.tw{overflow-x:auto}
+table.vt{width:100%;border-collapse:collapse;font-size:.9rem}
+table.vt th{font-weight:500;text-transform:none;letter-spacing:0;font-size:.75rem;vertical-align:bottom}
+table.vt th b{color:var(--ink);font-size:.85rem}
+table.vt td.num{font-family:var(--f-body)}
+table.vt tr.sec td{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding-top:12px;font-weight:600}
+table.vt td:first-child{max-width:240px}
+table.vt td.num:nth-child(2),table.vt th:nth-child(2){background:var(--accent-soft)}
+.vv{display:flex;gap:4px;justify-content:flex-end;margin-top:2px}.vv .chip{font-size:.68rem;padding:0 5px}
+#v-vendas .grid2{align-items:start}
+.h4{margin:12px 0 4px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.sb{display:flex;gap:6px;align-items:flex-end;height:150px;padding-top:8px}
+.sb .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;min-width:0}
+.sb .c i{display:block;width:100%;max-width:42px;background:var(--bar2);border-radius:3px 3px 0 0}
+.sb .c.cur i{background:var(--accent)}
+.sb .vl{font-size:.7rem;color:var(--muted)}.sb .dl{font-size:.7rem;color:var(--muted)}
+.lg{display:flex;flex-wrap:wrap;gap:10px;font-size:.8rem;color:var(--muted);margin-bottom:6px}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.s0{background:var(--accent)}.s1{background:var(--bar2)}.s2{background:var(--warn)}
+.hg{display:grid;gap:6px}.hr{display:grid;grid-template-columns:34px 1fr 72px;gap:8px;align-items:center;font-size:.82rem}
+.hr .bs{display:grid;gap:2px}.hr .b{height:6px;border-radius:2px;min-width:1px}
+@media (max-width:640px){
+  table.vt{font-size:.78rem}table.vt td,table.vt th{padding:5px 4px}
+  table.vt td:first-child{max-width:110px}
+  .vv{flex-direction:column;align-items:flex-end;gap:1px}
+  .hr{grid-template-columns:30px 1fr 76px;font-size:.74rem}
+  #vResumo,#vSabores,#vProdutos,#vTam{padding:12px 10px}
+}
 </style>
 </head>
 <body>
@@ -195,6 +228,30 @@ details.dt summary{cursor:pointer;font-weight:600}
     <details class="panel dt" id="hCompras"><summary>Compras e custos</summary><div class="dtc"></div></details>
     <details class="panel dt" id="hEqMes"><summary>Equipe no mês e motoboy por entrega</summary><div class="dtc"></div></details>
     <div class="hint" id="hAtual"></div>
+  </section>
+
+  <!-- VENDAS (dono) -->
+  <section class="view" id="v-vendas" hidden>
+    <div class="panel vctl">
+      <div class="vnav"><button class="btn ghost small" id="vPrev" type="button" aria-label="Período anterior">◀</button>
+        <input type="date" id="vDia" style="width:auto">
+        <button class="btn ghost small" id="vNext" type="button" aria-label="Próximo período">▶</button></div>
+      <div class="seg" role="group" aria-label="Período"><button type="button" data-m="dia" aria-pressed="true">Dia</button><button type="button" data-m="semana" aria-pressed="false">Semana (7 dias)</button></div>
+      <span class="hint" id="vInfo"></span>
+    </div>
+    <div class="panel" id="vResumo"></div>
+    <div class="grid2">
+      <div class="panel" id="vSerie"></div>
+      <div class="panel" id="vHoras"></div>
+    </div>
+    <div class="grid2">
+      <div class="panel" id="vSabores"></div>
+      <div class="panel" id="vProdutos"></div>
+    </div>
+    <div class="grid2">
+      <div class="panel" id="vTam"></div>
+      <div class="panel" id="vMenos"></div>
+    </div>
   </section>
 
   <!-- ENTRAR -->
@@ -510,14 +567,14 @@ async function iniciar(){
   try{EU=await rpc("fin_eu")}catch(e){EU=null}
   if(!EU){$("#conn").textContent="Este usuário não tem acesso ou foi desativado.";await sb.auth.signOut();mostrar("login");return}
   $("#quem").textContent=EU.nome;$("#topo-dir").hidden=false;
-  VIEWS=EU.papel==="dono"?["hoje","painel","lancar","lancamentos","caixa","fechar","relatorio","equipe","ajustes"]:["fechar"];
-  const NOMES={hoje:"Hoje",painel:"Painel",lancar:"Lançar",lancamentos:"Lançamentos",caixa:"Conferência",fechar:"Fechar caixa",relatorio:"Relatório",equipe:"Equipe",ajustes:"Ajustes"};
+  VIEWS=EU.papel==="dono"?["hoje","vendas","painel","lancar","lancamentos","caixa","fechar","relatorio","equipe","ajustes"]:["fechar"];
+  const NOMES={hoje:"Hoje",vendas:"Vendas",painel:"Painel",lancar:"Lançar",lancamentos:"Lançamentos",caixa:"Conferência",fechar:"Fechar caixa",relatorio:"Relatório",equipe:"Equipe",ajustes:"Ajustes"};
   $("#abas").innerHTML=VIEWS.map(v=>`<a href="#${v}" data-v="${v}">${NOMES[v]}</a>`).join("");
   $("#abas").hidden=VIEWS.length<2;
   $("#subtitulo").textContent=EU.papel==="dono"?"Financeiro":"Fechamento de caixa";
   route();
   montarFechamento();
-  if(EU.papel==="dono"){carregarHoje();carregar();carregarUsuarios();carregarEquipe()}
+  if(EU.papel==="dono"){carregarHoje();carregarVendas();carregar();carregarUsuarios();carregarEquipe()}
 }
 
 // ================= FECHAMENTO DE CAIXA =================
@@ -966,6 +1023,92 @@ $("#fask").addEventListener("submit",async e=>{e.preventDefault();const t=$("#as
   try{const r=await chamarFn("agente",{texto:t});$("#askOut").innerHTML=waHtml(r.resposta||"");carregarHoje()}
   catch(err){$("#askOut").innerHTML=`<p class="neg">${esc(err.message)}</p>`}finally{$("#askBtn").disabled=false}});
 addEventListener("hashchange",()=>{if((location.hash||"").slice(1)==="hoje"&&EU&&EU.papel==="dono")carregarHoje()});
+
+
+// ---------- vendas ----------
+let V=null,vModo="dia",vDia=null;
+async function carregarVendas(){try{V=await rpc("fin_app_vendas",{p_dia:vDia,p_modo:vModo});vDia=V.dia;$("#vDia").value=V.dia;renderVendas()}
+  catch(e){$("#vResumo").innerHTML=`<div class="al alto">${esc(e.message)}</div>`}}
+const nf=v=>N(v).toLocaleString("pt-BR",{maximumFractionDigits:1});
+const vLbl=p=>p.ini===p.fim?`${semana(p.fim).slice(0,3)} ${fmtData(p.fim)}`:`${fmtData(p.ini)}–${fmtData(p.fim)}`;
+const vChip=(a,b)=>{const v=varp(a,b);return v==null?"":`<span class="chip ${v>=0?"ok":"bad"}">${v>=0?"▲":"▼"}${pct(Math.abs(v)).replace(",0%","%")}</span>`};
+function vTab(cols,linhas){return `<div class="tw"><table class="vt"><thead><tr><th></th>${cols.map((c,i)=>`<th class="num">${c}</th>`).join("")}</tr></thead><tbody>${linhas.join("")}</tbody></table></div>`}
+function renderVendas(){if(!V)return;const P=V.periodos||[],cols=P.map(vLbl),p0=P[0]||{};
+  const nomesComp=V.modo==="semana"?["Últimos 7 dias","7 dias antes","4 semanas antes"]:["Dia","Semana passada","4 semanas antes"];
+  $("#vInfo").textContent=V.modo==="semana"?"Comparando 7 dias com os 7 anteriores e com os mesmos 7 dias de 4 semanas atrás.":`Comparando ${semana(V.dia)} com a ${semana(V.dia)} da semana passada e a de 4 semanas atrás.`;
+  const head=P.map((p,i)=>`${nomesComp[i]}<br><b>${vLbl(p)}</b>`);
+  const g=(k)=>P.map(p=>p[k]),cn=(c,k)=>P.map(p=>N(((p.canais||{})[c]||{})[k]));
+  const tk=P.map(p=>N(p.pedidos)?N(p.total)/N(p.pedidos):null);
+  const pz=P.map(p=>N(p.pizzas)+N(p.pizzas_ifood));
+  const bordaPct=P.map(p=>N(p.pizzas)?N(p.com_borda)/N(p.pizzas):null);
+  const bebPed=P.map(p=>N(p.pedidos)?N(p.bebidas)/N(p.pedidos):null);
+  const linha=(n,vals,fmt,o)=>{const f=fmt||nf;return `<tr><td>${n}</td>${vals.map((v,i)=>`<td class="num">${v==null?"–":f(v)}${i===0&&vals.length>1?`<div class="vv">${vChip(vals[0],vals[1])} ${vals[2]!=null?vChip(vals[0],vals[2]):""}</div>`:""}</td>`).join("")}</tr>`};
+  const sec=t=>`<tr class="sec"><td colspan="${P.length+1}">${t}</td></tr>`;
+  const canais=["Delivery próprio","Balcão / retirada","Salão","iFood"];
+  $("#vResumo").innerHTML=`<h3>Comparativo</h3>
+    <div class="hint" style="margin-bottom:6px">As setas na 1ª coluna mostram a variação contra a semana passada e contra 4 semanas antes.</div>
+    ${vTab(head,[
+      linha("<b>Faturamento</b>",g("total"),brl0),
+      linha("Pedidos",g("pedidos")),
+      linha("Ticket médio",tk,brl),
+      sec("Por canal (pedidos · valor)"),
+      ...canais.map(c=>`<tr><td>${c}</td>${P.map((p,i)=>{const x=(p.canais||{})[c]||{};return `<td class="num">${N(x.pedidos)} · ${brl0(x.total)}${i===0?`<div class="vv">${vChip(cn(c,"total")[0],cn(c,"total")[1])} ${vChip(cn(c,"total")[0],cn(c,"total")[2])}</div>`:""}</td>`}).join("")}</tr>`),
+      sec("Cardápio"),
+      linha("Pizzas vendidas",pz),
+      linha("Pizzas com borda",P.map(p=>N(p.com_borda))),
+      linha("% com borda <span class='hint'>(fora iFood)</span>",bordaPct,pct),
+      linha("Receita de bordas",g("bordas_valor"),brl0),
+      linha("Bebidas",g("bebidas")),
+      linha("Bebidas por pedido",bebPed,v=>v.toLocaleString("pt-BR",{maximumFractionDigits:2})),
+      ...(P.some(p=>N(p.rodizios))?[linha("Rodízios",g("rodizios"))]:[]),
+      sec("Promoções e perdas"),
+      linha("Pedidos com cupom",g("cupons")),
+      linha("Descontos dados",g("descontos"),brl0),
+      linha("Resgates de fidelidade",g("fidelidade")),
+      linha("Cancelados",P.map(p=>N((p.cancelados||{}).qtd))),
+      linha("Valor cancelado",P.map(p=>N((p.cancelados||{}).total)),brl0)
+    ])}`;
+  // série
+  const S=V.serie||[],mx=Math.max(1,...S.map(x=>N(x.total)));
+  $("#vSerie").innerHTML=`<h3>${V.modo==="semana"?"Últimas 8 semanas":"Últimas 8 "+semana(V.dia)+"s"}</h3>
+    <div class="sb">${S.map((x,i)=>`<div class="c${i===S.length-1?" cur":""}" title="${vLbl(x)}: ${brl(x.total)}${x.pedidos?" · "+x.pedidos+" pedidos":""}"><span class="vl">${N(x.total)?(N(x.total)/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+"k":""}</span><i style="height:${Math.max(2,N(x.total)/mx*110)}px"></i><span class="dl">${fmtData(x.fim)}</span></div>`).join("")}</div>
+    <div class="hint">Antes de 31/10 os valores vêm da planilha (sem nº de pedidos).</div>`;
+  // horários
+  const hs=new Set();P.forEach(p=>Object.keys(p.horas||{}).forEach(h=>hs.add(+h)));const H2=[...hs].sort((a,b)=>a-b);
+  const mh=Math.max(1,...P.flatMap(p=>Object.values(p.horas||{})));
+  $("#vHoras").innerHTML=`<h3>Pedidos por horário</h3>
+    <div class="lg">${P.map((p,i)=>`<span><i class="s${i}"></i>${vLbl(p)}</span>`).join("")}</div>
+    <div class="hg">${H2.map(h=>`<div class="hr"><span>${h}h</span><div class="bs">${P.map((p,i)=>{const q=N((p.horas||{})[h]);return `<div class="b s${i}" style="width:${q/mh*100}%" title="${vLbl(p)}: ${q}"></div>`}).join("")}</div><span class="num">${P.map(p=>N((p.horas||{})[h])).join(" / ")}</span></div>`).join("")}</div>`;
+  // sabores
+  const SB=V.sabores||[];const topS=SB.slice(0,vMaisSab?SB.length:15);
+  const trq=(x,extra="")=>`<tr><td>${esc(x.nome)}${extra}</td>${x.q.map((q,i)=>`<td class="num">${nf(q)}${i===0&&(N(x.q[1])||N(q))?` <span class="${N(q)-N(x.q[1])>0?"pos":N(q)-N(x.q[1])<0?"neg":"hint"}">${N(q)-N(x.q[1])>0?"+":""}${nf(N(q)-N(x.q[1]))}</span>`:""}</td>`).join("")}</tr>`;
+  $("#vSabores").innerHTML=`<h3>Sabores mais pedidos</h3><div class="hint">Quantas vezes cada sabor saiu (pizza de 2 sabores conta 1 para cada). Sem iFood, que não manda os sabores. O número colorido é a diferença para a semana passada.</div>
+    ${vTab(cols,topS.map(x=>trq(x)))}${SB.length>15?`<button class="btn ghost small" id="vMaisSab" type="button">${vMaisSab?"Mostrar menos":"Ver todos ("+SB.length+")"}</button>`:""}`;
+  const PR=(V.produtos||[]).filter(x=>!["pizza","combo"].includes(x.tipo)&&!/rod[ií]zio/i.test(x.nome));
+  const PZ=(V.produtos||[]).filter(x=>["pizza","combo"].includes(x.tipo)||(x.tipo==="ifood-product"&&/pizza|gigante|m[eé]dia|pequena|broto/i.test(x.nome)));
+  const PB=PR.filter(x=>!(x.tipo==="ifood-product"&&/pizza|gigante|m[eé]dia|pequena|broto/i.test(x.nome)));
+  $("#vProdutos").innerHTML=`<h3>Itens do cardápio</h3>
+    <h4 class="h4">Pizzas e combos</h4>${vTab(cols,PZ.slice(0,vMaisProd?PZ.length:12).map(x=>trq(x,x.tipo==="ifood-product"?' <span class="hint">iFood</span>':"")))}
+    <h4 class="h4">Bebidas e outros</h4>${vTab(cols,PB.slice(0,vMaisProd?PB.length:10).map(x=>trq(x,x.tipo==="prize"?' <span class="hint">fidelidade</span>':x.tipo==="ifood-product"?' <span class="hint">iFood</span>':"")))}
+    ${PZ.length>12||PB.length>10?`<button class="btn ghost small" id="vMaisProd" type="button">${vMaisProd?"Mostrar menos":"Ver todos"}</button>`:""}`;
+  const T=V.tamanhos||[],B=V.bordas||[];
+  $("#vTam").innerHTML=`<h3>Tamanhos e bordas</h3><h4 class="h4">Tamanho das pizzas <span class="hint">(fora iFood)</span></h4>${vTab(cols,T.map(x=>trq(x)))}
+    <h4 class="h4">Bordas</h4>${B.length?vTab(cols,B.map(x=>trq(x))):'<div class="hint">Nenhuma borda no período.</div>'}`;
+  const MS=(V.menos||{}).sabores||[],MP=(V.menos||{}).produtos||[];
+  const rm=x=>`<div class="r"><span>${esc(x.nome)} <span class="hint">última venda ${fmtData(x.ultimo)}</span></span><span><b>${nf(x.q30)}</b> <span class="hint">/ ${nf(x.q90)}</span></span></div>`;
+  $("#vMenos").innerHTML=`<h3>Menos vendidos</h3><div class="hint" style="margin-bottom:6px">Até ${fmtData(V.dia)}: vendas nos últimos 30 dias / desde 31/10. Bons candidatos a sair do cardápio ou ganhar destaque.</div>
+    <h4 class="h4">Sabores</h4><div class="lst">${MS.map(rm).join("")||'<div class="hint">Sem dados.</div>'}</div>
+    <h4 class="h4">Itens</h4><div class="lst">${MP.map(rm).join("")||'<div class="hint">Sem dados.</div>'}</div>`;
+}
+let vMaisSab=false,vMaisProd=false;
+document.addEventListener("click",e=>{const t=e.target;
+  if(t.id==="vMaisSab"){vMaisSab=!vMaisSab;renderVendas()}
+  if(t.id==="vMaisProd"){vMaisProd=!vMaisProd;renderVendas()}
+  if(t.closest&&t.closest(".seg button")){const b=t.closest(".seg button");vModo=b.dataset.m;document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));carregarVendas()}});
+$("#vPrev").addEventListener("click",()=>{if(!vDia)return;vDia=addDias(vDia,vModo==="semana"?-7:-1);carregarVendas()});
+$("#vNext").addEventListener("click",()=>{if(!vDia)return;vDia=addDias(vDia,vModo==="semana"?7:1);carregarVendas()});
+$("#vDia").addEventListener("change",e=>{if(e.target.value){vDia=e.target.value;carregarVendas()}});
+addEventListener("hashchange",()=>{if((location.hash||"").slice(1)==="vendas"&&EU&&EU.papel==="dono"&&!V)carregarVendas()});
 
 // ---------- relatório ----------
 function renderRelatorio(){$("#rtitulo").textContent=`Relatório de ${nomeMes(comp)}`;const r=P.relatorio;
