@@ -192,6 +192,14 @@ table.vt td.num:nth-child(2),table.vt th:nth-child(2){background:var(--accent-so
   .hr{grid-template-columns:30px 1fr 76px;font-size:.74rem}
   #vResumo,#vSabores,#vProdutos,#vTam{padding:12px 10px}
 }
+
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:6px 0 4px}
+.cbox{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.cbox h4{margin:0 0 6px;font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.cbox .lst{font-size:.88rem}.cbox .r b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.cbox .r.tot{border-bottom:0;border-top:1px solid var(--ink);padding-top:6px;margin-top:2px}
+.geral{margin-top:10px;padding:10px 12px;border-radius:12px;display:grid;gap:4px}
+.geral b{font-size:1.05rem}.okg{background:var(--ok-bg)}.badg{background:var(--warn-bg)}
 /* ===== Tema no estilo Sócio 24h ===== */
 :root{
   --bg:#141312; --surface:#1b1a19; --surface2:#242220; --ink:#f4f1ee; --muted:#9d968f; --line:#2c2927;
@@ -987,6 +995,42 @@ $("#tlanc").addEventListener("click",async e=>{
 // ---------- conferência ----------
 const NOME_SAIDA={extras_equipe:"Extras equipe",gas:"Gás",insumos_outros:"Mercado / insumos",hortifruti:"Hortifruti",bebidas:"Bebidas",embalagens:"Embalagens",limpeza:"Limpeza",manutencao:"Manutenção",retirada:"Retirada do dono",variaveis_outros:"Outras despesas"};
 function gruposSaida(L){const g={};L.forEach(x=>{const k=x.categoria_id||"variaveis_outros";(g[k]=g[k]||{nome:NOME_SAIDA[k]||k,total:0,itens:[]});g[k].total+=N(x.valor);g[k].itens.push(x)});return Object.values(g).sort((a,b)=>b.total-a.total)}
+
+function confTopo(c,dif){const m=c.multi||{},f=c.fechamento,cp=c.composicao,D=c.descontos,G=c.geral,AJ=c.ajustes_pedidos||[];
+  const L=(n,v,cls="")=>`<div class="r${cls?" "+cls:""}"><span>${n}</span><b>${v}</b></div>`;
+  const sg=v=>(N(v)>0?"+ ":N(v)<0?"− ":"")+brl(Math.abs(N(v)));
+  const fat=cp?`<div class="cbox"><h4>Faturamento</h4><div class="lst">
+      ${L("Itens vendidos no Multi <span class='hint'>("+(m.pedidos||0)+" pedidos)</span>",brl(cp.itens))}
+      ${L("Taxas de entrega cobradas",sg(cp.taxas_entrega))}
+      ${L("Descontos (cupons e iFood)",sg(-N(cp.descontos)))}
+      ${Math.abs(N(cp.ajustes))>=0.01?L("Ajustes <span class='hint'>(mesas fechadas com outro valor, taxas do iFood)</span>",sg(cp.ajustes)):""}
+      ${L("<b>Total cobrado dos clientes</b>",brl(cp.faturado),"tot")}</div></div>`:"";
+  const cup=D?(D.cupons||[]):[];
+  const des=D?`<div class="cbox"><h4>Descontos dados</h4><div class="lst">
+      ${cup.map(x=>L(`Cupom ${esc(x.cupom)} <span class='hint'>${x.usos} uso${x.usos>1?"s":""}</span>`,brl(x.valor))).join("")}
+      ${N(D.sem_cupom&&D.sem_cupom.valor)?L(`Desconto manual no Multi <span class='hint'>${D.sem_cupom.qtd} ped.</span>`,brl(D.sem_cupom.valor)):""}
+      ${N(D.ifood&&D.ifood.valor)?L(`iFood <span class='hint'>${D.ifood.qtd} ped. · iFood pagou ${brl(D.ifood.ifood_bancou)}</span>`,brl(D.ifood.valor)):""}
+      ${!cup.length&&!N(D.sem_cupom&&D.sem_cupom.valor)&&!N(D.ifood&&D.ifood.valor)?'<div class="hint">Nenhum desconto.</div>':""}
+      ${L("<b>Total de descontos</b> <span class='hint'>saiu do bolso da casa: "+brl(D.total_loja)+"</span>",brl(D.total),"tot")}</div>
+      ${AJ.length?`<h4 style="margin-top:10px">Pedidos com valor diferente</h4><div class="lst">${AJ.map(x=>x.sem_valor?L(`<span class="neg">Pedido ${x.pedido}</span> <span class='hint'>${esc(x.canal)} · ${NOME_FORMA[x.forma]||esc(x.forma||"sem forma")} · o Multi não registrou valor pago, contei ${brl(x.esperado)}. Confira se foi cobrado.</span>`,"?"):L(`Pedido ${x.pedido} <span class='hint'>${esc(x.canal)} · ${NOME_FORMA[x.forma]||esc(x.forma||"sem forma")} · cobrado ${brl(x.cobrado)} de ${brl(x.esperado)}</span>`,`<span class="${N(x.diferenca)<0?"neg":"pos"}">${sg(x.diferenca)}</span>`)).join("")}</div>`:""}</div>`:"";
+  const onde=`<div class="cbox"><h4>Onde deve estar</h4><div class="lst">
+      ${L("Dinheiro (vendas)",brl(m.dinheiro))}
+      ${L(`Cartão nas maquininhas${N(m.cartao_ifood)?` <span class='hint'>inclui ${brl(m.cartao_ifood)} de iFood pago na entrega</span>`:""}`,brl(m.cartao))}
+      ${L(`Carteira Multi (Pix on-line) <span class='hint'>${m.pix_online_pedidos||0} ped.</span>`,brl(m.pix_online))}
+      ${L(`iFood on-line <span class='hint'>${m.ifood_online_pedidos||0} ped.</span>`,brl(m.ifood_online))}
+      ${N(m.mesa_sem_forma)?L(`<span class="neg">Mesas sem forma de pagamento</span> <span class='hint'>${m.mesas_sem_forma_qtd} — finalize no Multi</span>`,brl(m.mesa_sem_forma)):""}
+      ${N(m.outras_formas)?L("Outras formas",brl(m.outras_formas)):""}</div></div>`;
+  const conf=f?`<div class="cbox"><h4>Conferência</h4><div class="lst">
+      ${L("Dinheiro esperado na gaveta / contado",`${c.dinheiro_esperado!=null?brl(c.dinheiro_esperado):"–"} / ${f.dinheiro!=null?brl(f.dinheiro):"–"}`)}
+      ${L("Diferença no dinheiro",dif(c.diferenca_dinheiro))}
+      ${L("Cartão esperado / Stone + Sky",`${brl(m.cartao)} / ${brl(N(f.cartao_stone)+N(f.cartao_sky))}`)}
+      ${L(`<span class='hint'>Stone ${f.cartao_stone!=null?brl(f.cartao_stone):"–"} · Sky ${f.cartao_sky!=null?brl(f.cartao_sky):"–"}</span>`,"")}
+      ${L("Diferença no cartão",dif(c.diferenca_cartao))}</div>
+      ${G?`<div class="geral ${Math.abs(N(G.diferenca))<20?"okg":"badg"}"><div><span class="hint">Fechamento geral: total cobrado ${brl(G.faturado)} × apurado ${brl(G.apurado)}</span><br><b>Diferença geral ${dif(G.diferenca)}</b></div>
+        <div class="hint">${Math.sign(N(c.diferenca_dinheiro))*Math.sign(N(c.diferenca_cartao))<0&&Math.abs(N(G.diferenca))<Math.max(Math.abs(N(c.diferenca_dinheiro)),Math.abs(N(c.diferenca_cartao)))?"O que faltou de um lado apareceu no outro (cliente que trocou dinheiro por cartão ou o contrário). Vale a diferença geral.":"Apurado = dinheiro de vendas (contado − troco + saídas e equipe pagas em dinheiro) + maquininhas + Carteira Multi + iFood on-line."}</div></div>`:""}</div>`:"";
+  return `<div class="cgrid">${fat}${des}${onde}${conf}</div>`;
+}
+const NOME_FORMA={creditCard:"cartão",money:"dinheiro",pixAsaas:"Pix on-line",ifood:"iFood on-line"};
 function renderCaixa(){
   const F=P.fechamentos||[];
   if(!F.length){$("#tcaixa").innerHTML='<div class="empty">Sem noites com venda neste mês.</div>';return}
@@ -1000,16 +1044,8 @@ function renderCaixa(){
       if(tot){const pix=md.filter(x=>x.forma==="pix").reduce((s,x)=>s+N(x.valor),0)+N(f.taxas_pagas_pix);const q=(md.map(x=>String(x.descricao).match(/^(\d+)/)).find(Boolean)||[])[1];mo={qtd:q!=null?+q:null,total:tot,pix,din:tot-pix}}}
     const st=!f?'<span class="chip warn">Sem fechamento</span>':f.conferido?'<span class="chip ok">Conferido</span>':'<span class="chip info">A conferir</span>';
     return`<div class="conf"><div class="linha"><b>${semana(c.dia)} ${fmtData(c.dia)}</b><span>${st}</span></div>
-      <div class="kv"><span>Multi: <b>${brl(m.total)}</b> (${m.pedidos||0} ped.)</span>
-      <span>Dinheiro esperado: <b>${c.dinheiro_esperado!=null?brl(c.dinheiro_esperado):"–"}</b></span>
-      <span>Dinheiro contado: <b>${f&&f.dinheiro!=null?brl(f.dinheiro):"–"}</b></span>
-      <span>Diferença dinheiro: <b>${dif(c.diferenca_dinheiro)}</b></span>
-      <span>Cartão esperado (pedidos): <b>${brl(m.cartao)}</b></span>
-      <span>Stone: <b>${f&&f.cartao_stone!=null?brl(f.cartao_stone):"–"}</b></span>
-      <span>Sky: <b>${f&&f.cartao_sky!=null?brl(f.cartao_sky):"–"}</b></span>
-      <span>Diferença cartão: <b>${dif(c.diferenca_cartao)}</b></span>
-      <span>Carteira Multi (Pix on-line): <b>${brl(m.pix_online)}</b>${m.pix_online_pedidos!=null?` (${m.pix_online_pedidos} ped.)`:""}</span>
-      <span>iFood on-line: <b>${brl(m.ifood_online)}</b>${m.ifood_online_pedidos!=null?` (${m.ifood_online_pedidos} ped.)`:""}</span>
+      ${confTopo(c,dif)}
+      <div class="kv">
       ${EQc?`<span>Equipe: <b>${brl(N(EQc.ganho_motoboys)+N(EQc.ganho_extras))}</b> <span class="hint">(motoboys ${brl(EQc.ganho_motoboys)} · extras ${brl(EQc.ganho_extras)})</span></span>
       <span>Pago à equipe na noite: <b>${brl(N(EQc.pago_dinheiro)+N(EQc.acertos_dinheiro))}</b> dinheiro${N(EQc.pago_pix)+N(EQc.acertos_pix)?` · <b>${brl(N(EQc.pago_pix)+N(EQc.acertos_pix))}</b> Pix`:""}${N(EQc.acertos_dinheiro)+N(EQc.acertos_pix)?` <span class="hint">(inclui ${brl(N(EQc.acertos_dinheiro)+N(EQc.acertos_pix))} de outros dias)</span>`:""}</span>
       <span>Ficou em aberto: <b>${brl(Math.max(0,N(EQc.ganho_motoboys)+N(EQc.ganho_extras)-N(EQc.pago_dinheiro)-N(EQc.pago_pix)))}</b></span>
