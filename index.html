@@ -580,7 +580,9 @@ table.vt thead th:nth-child(2){border-radius:12px 12px 0 0}
         <div><button class="btn" type="submit">Salvar</button></div>
       </form>
       <div class="status" id="cmsg" role="status"></div>
+      <p class="hint">A taxa de cartão acima só é usada quando ainda não há extrato da maquininha. Com extrato, o resultado usa a taxa real de cada uma (quadro abaixo).</p>
     </div>
+    <div class="panel" id="txMaq"><h2>Taxas reais das maquininhas</h2><div class="hint">Carregando…</div></div>
   </section>
 </main>
 
@@ -833,7 +835,7 @@ $("#ffech").addEventListener("submit",async e=>{e.preventDefault();if(fxBloquead
 
 // ================= DONO =================
 async function carregar(){
-  $("#conn").textContent="Carregando…";
+  $("#conn").textContent="Carregando…";if(EU&&EU.papel==="dono")carregarTaxasMaq();
   try{P=await rpc("fin_app_painel",{p_mes:comp+"-01"});$("#conn").textContent="";render()}
   catch(e){$("#conn").textContent=e.message}
 }
@@ -1242,6 +1244,21 @@ $("#vPrev").addEventListener("click",()=>{if(!vDia)return;vDia=addDias(vDia,vMod
 $("#vNext").addEventListener("click",()=>{if(!vDia)return;vDia=addDias(vDia,vModo==="semana"?7:1);carregarVendas()});
 $("#vDia").addEventListener("change",e=>{if(e.target.value){vDia=e.target.value;carregarVendas()}});
 addEventListener("hashchange",()=>{if((location.hash||"").slice(1)==="vendas"&&EU&&EU.papel==="dono"&&!V)carregarVendas()});
+
+
+// ---------- taxas reais das maquininhas ----------
+async function carregarTaxasMaq(){try{const T=await rpc("fin_app_taxas_maquinas",{p_mes:comp+"-01"});renderTaxasMaq(T)}catch(e){$("#txMaq").innerHTML=`<h2>Taxas reais das maquininhas</h2><div class="hint">${esc(e.message)}</div>`}}
+function renderTaxasMaq(T){const pc=v=>v==null?"–":String(v).replace(".",",")+"%";
+  const bloco=(nome,M,usada)=>{if(!M||M.sem_extrato)return`<div class="cbox"><h4>${nome}</h4><div class="hint">Ainda sem extrato com os recebimentos de cartão. Usando a taxa configurada (${pc(T.configurada.credito)}).</div></div>`;
+    const D=(M.depositos||[]).filter(x=>N(x.vendido)>0).slice(-8).reverse();
+    return`<div class="cbox"><h4>${nome}</h4>
+      <div class="hk">${kpi("Taxa real",pc(M.taxa_pct),`${M.noites||0} noite(s) conferidas no mês`)}${kpi("Pago de taxa",brl(M.taxa_valor),`vendido ${brl0(M.vendido)} · recebido ${brl0(M.recebido)}`)}</div>
+      <div class="hint" style="margin-bottom:6px">Usada no resultado: <b>${pc(usada)}</b> (últimos 45 dias) · extrato até ${fmtData(M.ultimo_extrato)} · ${M.prazo==="dia_util"?"deposita no dia útil seguinte (sexta a domingo na segunda)":"deposita na hora"}</div>
+      <div class="lst">${D.length?D.map(x=>`<div class="r"><span>${x.de===x.ate?semana(x.de).slice(0,3)+" "+fmtData(x.de):fmtData(x.de)+" a "+fmtData(x.ate)} <span class="hint">vendido ${brl(x.vendido)} → recebido ${brl(x.recebido)}${x.completo?"":" · faltou fechamento"}</span></span><b class="${x.completo&&N(x.taxa_pct)>=0&&N(x.taxa_pct)<10?"":"neg"}">${pc(x.taxa_pct)}</b></div>`).join(""):'<div class="hint">Sem depósitos neste mês ainda.</div>'}</div></div>`};
+  $("#txMaq").innerHTML=`<h2>Taxas reais das maquininhas · ${nomeMes(T.mes)}</h2>
+    <p class="hint">Compara o que foi passado em cada maquininha (fechamento do caixa) com o que caiu na conta (extrato). Quanto mais extratos você mandar, mais precisa fica.</p>
+    <div class="cgrid">${bloco("Stone",T.stone,T.usada.Stone)}${bloco("Sky",T.sky,T.usada.Sky)}</div>`;
+}
 
 // ---------- relatório ----------
 function renderRelatorio(){$("#rtitulo").textContent=`Relatório de ${nomeMes(comp)}`;const r=P.relatorio;
