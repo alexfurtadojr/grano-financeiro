@@ -782,7 +782,7 @@ function montarPend(acertos){const A=acertos||[];
 $("#fxPend").addEventListener("click",e=>{const b=e.target.closest("[data-tudo]");if(!b||fxBloqueado)return;
   b.closest(".pdp").querySelectorAll(".aV").forEach(i=>{if(N(i.dataset.max)>0)i.value=fmtIn(i.dataset.max)});resumoFx()});
 function lerEquipe(){return[...document.querySelectorAll("#fxEq .eqrow")].map(d=>({pessoa_id:+d.dataset.id,ganho:num(d.querySelector(".eG").value)||0,pago_dinheiro:num(d.querySelector(".eD").value)||0,pago_pix:num(d.querySelector(".eP").value)||0})).filter(x=>x.ganho||x.pago_dinheiro||x.pago_pix)}
-function lerAcertos(){return[...document.querySelectorAll("#fxPend .pdp")].flatMap(d=>{const f=d.querySelector(".aF").value;
+function lerAcertos(){return[...document.querySelectorAll("#fxPend .pdp[data-id]")].flatMap(d=>{const f=d.querySelector(".aF").value;
   return[...d.querySelectorAll(".aV")].map(i=>({pessoa_id:+d.dataset.id,valor:num(i.value)||0,forma:f,ref_data:i.dataset.dia||"",max:N(i.dataset.max)}))}).filter(x=>x.valor>0)}
 async function carregarFechamento(){
   const dia=diaFx();if(!dia)return;
