@@ -344,6 +344,7 @@ table.vt thead th:nth-child(2){border-radius:12px 12px 0 0}
       <span class="hint" id="vInfo"></span>
     </div>
     <div class="panel" id="vResumo"></div>
+    <div class="panel" id="vTempos"></div>
     <div class="grid2">
       <div class="panel" id="vSerie"></div>
       <div class="panel" id="vHoras"></div>
@@ -1162,7 +1163,7 @@ addEventListener("hashchange",()=>{if((location.hash||"").slice(1)==="hoje"&&EU&
 
 // ---------- vendas ----------
 let V=null,vModo="dia",vDia=null;
-async function carregarVendas(){try{V=await rpc("fin_app_vendas",{p_dia:vDia,p_modo:vModo});vDia=V.dia;$("#vDia").value=V.dia;renderVendas()}
+async function carregarVendas(){carregarTempos();try{V=await rpc("fin_app_vendas",{p_dia:vDia,p_modo:vModo});vDia=V.dia;$("#vDia").value=V.dia;renderVendas()}
   catch(e){$("#vResumo").innerHTML=`<div class="al alto">${esc(e.message)}</div>`}}
 const nf=v=>N(v).toLocaleString("pt-BR",{maximumFractionDigits:1});
 const vLbl=p=>p.ini===p.fim?`${semana(p.fim).slice(0,3)} ${fmtData(p.fim)}`:`${fmtData(p.ini)}–${fmtData(p.fim)}`;
@@ -1258,6 +1259,36 @@ function renderTaxasMaq(T){const pc=v=>v==null?"–":String(v).replace(".",",")+
   $("#txMaq").innerHTML=`<h2>Taxas reais das maquininhas · ${nomeMes(T.mes)}</h2>
     <p class="hint">Compara o que foi passado em cada maquininha (fechamento do caixa) com o que caiu na conta (extrato). Quanto mais extratos você mandar, mais precisa fica.</p>
     <div class="cgrid">${bloco("Stone",T.stone,T.usada.Stone)}${bloco("Sky",T.sky,T.usada.Sky)}</div>`;
+}
+
+
+// ---------- tempos de preparo e despacho ----------
+let TP=null;
+async function carregarTempos(){try{TP=await rpc("fin_app_tempos",{p_dia:vDia,p_modo:vModo});renderTempos()}catch(e){$("#vTempos").innerHTML=`<h3>Tempo até sair</h3><div class="hint">${esc(e.message)}</div>`}}
+function renderTempos(){if(!TP)return;const P=TP.periodos||[],M=TP.meta||{};
+  const mn=v=>v==null?"–":String(v).replace(".",",")+" min";
+  const lbl=p=>p.ini===p.fim?`${semana(p.fim).slice(0,3)} ${fmtData(p.fim)}`:`${fmtData(p.ini)}–${fmtData(p.fim)}`;
+  const nomes=TP.modo==="semana"?["Últimos 7 dias","7 dias antes","4 semanas antes"]:["Dia","Semana passada","4 semanas antes"];
+  const tipos=[["Delivery","Delivery próprio","do pedido até sair para entrega"],["iFood","iFood","do pedido até sair para entrega"],["Retirada","Retirada","do pedido até ficar pronto"]];
+  const cor=(v,meta)=>v==null?"":v<=meta*0.8?"pos":v<=meta?"":"neg";
+  const dif=(a,b)=>{if(a==null||b==null)return"";const d=Math.round((a-b)*10)/10;if(!d)return"";return` <span class="${d<0?"pos":"neg"}">${d>0?"+":""}${String(d).replace(".",",")}</span>`};
+  const linhas=tipos.map(([k,nome,desc])=>{const v=P.map(p=>(p.tipos||{})[k]||null);if(!v.some(x=>x))return"";
+    return`<tr><td><b>${nome}</b><div class="hint">${desc} · meta ${M[k]} min</div></td>${v.map((x,i)=>`<td class="num">${x?`<b class="${cor(x.mediana,M[k])}">${mn(x.mediana)}</b>${i===0?dif(x.mediana,v[1]&&v[1].mediana):""}<div class="hint">${x.pedidos} ped. · 9 em 10 até ${mn(x.p90)}${x.acima_meta?` · <span class="neg">${x.acima_meta} acima da meta</span>`:""}</div>`:"–"}</td>`).join("")}</tr>`}).join("");
+  const H=TP.horas||[],mx=Math.max(1,...H.map(x=>Math.max(N(x.delivery),N(x.retirada))));
+  const S=TP.serie||[],ms=Math.max(1,...S.map(x=>N(x.delivery)));
+  const L=TP.lentos||[];
+  $("#vTempos").innerHTML=`<h3>Tempo até sair</h3>
+    <div class="hint" style="margin-bottom:6px">Mediana: metade dos pedidos saiu em até esse tempo. Contado da hora em que o pedido entrou no Multi (ou das ${TP.inicio_preparo||"18:20"}, quando a cozinha começa, para quem pediu antes) até ele ser marcado como saiu para entrega (delivery) ou pronto (retirada). O número colorido ao lado é a diferença para a semana passada.</div>
+    <div class="tw"><table class="vt"><thead><tr><th></th>${P.map((p,i)=>`<th class="num">${nomes[i]}<br><b>${lbl(p)}</b></th>`).join("")}</tr></thead><tbody>${linhas||`<tr><td colspan="4" class="hint">Sem pedidos com horário registrado.</td></tr>`}</tbody></table></div>
+    <div class="grid2" style="margin-top:12px;align-items:start">
+      <div><h4 class="h4">Por horário ${TP.modo==="semana"?"(7 dias)":""}</h4>
+        <div class="lg"><span><i class="s0"></i>Delivery</span><span><i class="s1"></i>Retirada</span></div>
+        <div class="hg">${H.map(x=>`<div class="hr"><span>${x.hora}h</span><div class="bs"><div class="b s0" style="width:${N(x.delivery)/mx*100}%"></div><div class="b s1" style="width:${N(x.retirada)/mx*100}%"></div></div><span class="num">${x.delivery!=null?Math.round(x.delivery):"–"} / ${x.retirada!=null?Math.round(x.retirada):"–"}</span></div>`).join("")}</div>
+        <div class="hint">Minutos (mediana) e ${H.reduce((s,x)=>s+N(x.pedidos),0)} pedidos. Mostra a hora em que a cozinha aperta.</div></div>
+      <div><h4 class="h4">Delivery ${TP.modo==="semana"?"nas últimas 8 semanas":"no mesmo dia, últimas 8 semanas"}</h4>
+        <div class="sb">${S.map((x,i)=>`<div class="c${i===S.length-1?" cur":""}" title="${lbl(x)}: ${mn(x.delivery)} · ${x.pedidos} pedidos"><span class="vl">${x.delivery!=null?Math.round(x.delivery):""}</span><i style="height:${Math.max(2,N(x.delivery)/ms*110)}px"></i><span class="dl">${fmtData(x.fim)}</span></div>`).join("")}</div></div>
+    </div>
+    ${L.length?`<h4 class="h4">Pedidos que passaram da meta</h4><div class="lst">${L.map(x=>`<div class="r"><span>Pedido ${x.pedido} <span class="hint">${TP.modo==="semana"?fmtData(x.dia)+" · ":""}${x.tipo} · entrou ${x.recebido}${x.contado&&x.contado!==x.recebido?" (contado das "+x.contado+")":""}, saiu ${x.saiu}${x.bairro?" · "+esc(x.bairro):""}</span></span><b class="neg">${mn(x.min)}</b></div>`).join("")}</div>`:`<div class="hint" style="margin-top:8px">Nenhum pedido passou da meta no período.</div>`}`;
 }
 
 // ---------- relatório ----------
