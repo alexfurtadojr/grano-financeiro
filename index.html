@@ -295,6 +295,16 @@ table.vt thead th:nth-child(2){border-radius:12px 12px 0 0}
   body:has(#abas:not([hidden])) .quemrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
 }
 .al.baixo{background:var(--surface2);color:var(--muted)}
+
+.igd{display:flex;gap:3px;align-items:flex-end;height:130px;padding-top:4px}
+.igd .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;min-width:0}
+.igd .bar{display:block;width:100%;background:var(--bar2);border-radius:3px 3px 0 0}.igd .c.cur .bar{background:var(--accent)}
+.igd .mk{display:flex;flex-direction:column;gap:1px;align-items:center;min-height:0}
+.igd .mk i{font-style:normal;font-size:.6rem;line-height:1;color:#fff;border-radius:999px;padding:2px 4px}
+.igd .mk i.p{background:#c13584}.igd .mk i.s{background:#f2b440;color:#1a1816}
+.igd .dl{font-size:.6rem;color:var(--muted)}
+.igl{display:grid;gap:8px}.igi{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:start;color:inherit;text-decoration:none;padding:8px;border:1px solid var(--line);border-radius:12px}
+.igi:hover{background:var(--surface2)}.igi img,.igi .noimg{width:56px;height:56px;object-fit:cover;border-radius:8px;background:var(--surface2);display:grid;place-items:center;font-size:.65rem;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -345,6 +355,7 @@ table.vt thead th:nth-child(2){border-radius:12px 12px 0 0}
     </div>
     <div class="panel" id="vResumo"></div>
     <div class="panel" id="vTempos"></div>
+    <div class="panel" id="vInsta"></div>
     <div class="grid2">
       <div class="panel" id="vSerie"></div>
       <div class="panel" id="vHoras"></div>
@@ -1163,7 +1174,7 @@ addEventListener("hashchange",()=>{if((location.hash||"").slice(1)==="hoje"&&EU&
 
 // ---------- vendas ----------
 let V=null,vModo="dia",vDia=null;
-async function carregarVendas(){carregarTempos();try{V=await rpc("fin_app_vendas",{p_dia:vDia,p_modo:vModo});vDia=V.dia;$("#vDia").value=V.dia;renderVendas()}
+async function carregarVendas(){carregarTempos();carregarInsta();try{V=await rpc("fin_app_vendas",{p_dia:vDia,p_modo:vModo});vDia=V.dia;$("#vDia").value=V.dia;renderVendas()}
   catch(e){$("#vResumo").innerHTML=`<div class="al alto">${esc(e.message)}</div>`}}
 const nf=v=>N(v).toLocaleString("pt-BR",{maximumFractionDigits:1});
 const vLbl=p=>p.ini===p.fim?`${semana(p.fim).slice(0,3)} ${fmtData(p.fim)}`:`${fmtData(p.ini)}–${fmtData(p.fim)}`;
@@ -1289,6 +1300,52 @@ function renderTempos(){if(!TP)return;const P=TP.periodos||[],M=TP.meta||{};
         <div class="sb">${S.map((x,i)=>`<div class="c${i===S.length-1?" cur":""}" title="${lbl(x)}: ${mn(x.delivery)} · ${x.pedidos} pedidos"><span class="vl">${x.delivery!=null?Math.round(x.delivery):""}</span><i style="height:${Math.max(2,N(x.delivery)/ms*110)}px"></i><span class="dl">${fmtData(x.fim)}</span></div>`).join("")}</div></div>
     </div>
     ${L.length?`<h4 class="h4">Pedidos que passaram da meta</h4><div class="lst">${L.map(x=>`<div class="r"><span>Pedido ${x.pedido} <span class="hint">${TP.modo==="semana"?fmtData(x.dia)+" · ":""}${x.tipo} · entrou ${x.recebido}${x.contado&&x.contado!==x.recebido?" (contado das "+x.contado+")":""}, saiu ${x.saiu}${x.bairro?" · "+esc(x.bairro):""}</span></span><b class="neg">${mn(x.min)}</b></div>`).join("")}</div>`:`<div class="hint" style="margin-top:8px">Nenhum pedido passou da meta no período.</div>`}`;
+}
+
+
+// ---------- instagram ----------
+let IG=null;
+async function carregarInsta(){try{IG=await rpc("fin_app_instagram",{p_dia:vDia,p_modo:vModo});renderInsta()}catch(e){$("#vInsta").innerHTML=`<h3>Instagram</h3><div class="hint">${esc(e.message)}</div>`}}
+async function atualizarInsta(btn){btn.disabled=true;btn.textContent="Buscando no Instagram…";
+  try{const{data:{session}}=await sb.auth.getSession();
+    const r=await fetch(FN.replace("fin-whatsapp","fin-instagram"),{method:"POST",headers:{"Content-Type":"application/json",apikey:SUPA_KEY,Authorization:"Bearer "+session.access_token},body:"{}"});
+    const j=await r.json().catch(()=>({}));if(!r.ok||j.ok===false)throw new Error(j.erro||("Erro "+r.status));
+    await carregarInsta()}catch(e){btn.disabled=false;btn.textContent="Tentar de novo";alert2(e.message)}}
+function alert2(m){const el=$("#igMsg");if(el)el.textContent=m}
+function renderInsta(){if(!IG)return;const P=IG.periodos||[],S=IG.status||{},C=IG.conteudo||[],D=IG.dias||[];
+  const lbl=p=>p.ini===p.fim?`${semana(p.fim).slice(0,3)} ${fmtData(p.fim)}`:`${fmtData(p.ini)}–${fmtData(p.fim)}`;
+  const nomes=IG.modo==="semana"?["Últimos 7 dias","7 dias antes","4 semanas antes"]:["Dia","Semana passada","4 semanas antes"];
+  const nfm=v=>v==null?"–":N(v).toLocaleString("pt-BR");
+  const TIPO={POST:"Post",REELS:"Reels",CARROSSEL:"Carrossel",STORY:"Story"};
+  const semDados=!S.ultima_coleta;
+  const topo=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">Instagram${S.usuario?` · @${esc(S.usuario)}`:""}</h3>
+    <div style="display:flex;gap:8px;align-items:center"><span class="hint">${S.ultima_coleta?"Atualizado "+new Date(S.ultima_coleta).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"Ainda não coletado"}${S.seguidores?` · ${nfm(S.seguidores)} seguidores`:""}</span>
+    <button class="btn ghost small" type="button" id="igBtn">Atualizar agora</button></div></div>
+    ${S.ultimo_erro?`<div class="al medio" style="margin-top:6px">Última coleta com aviso: ${esc(S.ultimo_erro).slice(0,220)}</div>`:""}<div class="hint" id="igMsg"></div>`;
+  if(semDados){$("#vInsta").innerHTML=topo+`<div class="hint" style="margin-top:8px">Assim que o token do Instagram estiver no Supabase, clique em "Atualizar agora". Depois disso a coleta roda sozinha a cada 3 horas, e é assim que os stories ficam guardados.</div>`;$("#igBtn").onclick=e=>atualizarInsta(e.target);return}
+  const lin=(n,f)=>`<tr><td>${n}</td>${P.map(p=>`<td class="num">${f(p)}</td>`).join("")}</tr>`;
+  const tab=`<div class="tw" style="margin-top:8px"><table class="vt"><thead><tr><th></th>${P.map((p,i)=>`<th class="num">${nomes[i]}<br><b>${lbl(p)}</b></th>`).join("")}</tr></thead><tbody>
+    ${lin("<b>Faturamento</b>",p=>brl0(p.faturamento))}
+    ${lin("Posts e reels",p=>p.posts)}
+    ${lin("Stories",p=>p.stories)}
+    ${lin("Contas alcançadas (perfil)",p=>nfm(p.alcance_conta))}
+    ${lin("Alcance do conteúdo publicado",p=>nfm(p.alcance_conteudo))}
+    ${lin("Seguidores novos",p=>nfm(p.seguidores_novos))}</tbody></table></div>
+    <div class="hint">Os stories só ficam guardados a partir de hoje: a Meta só entrega o story enquanto ele está no ar.</div>`;
+  const mx=Math.max(1,...D.map(x=>N(x.faturamento)));
+  const graf=`<h4 class="h4">Últimos 30 dias: faturamento e o que foi postado</h4>
+    <div class="igd">${D.map(x=>`<div class="c${x.dia===IG.dia?" cur":""}" title="${semana(x.dia).slice(0,3)} ${fmtData(x.dia)}: ${brl0(x.faturamento)} · ${x.posts} post(s) · ${x.stories} story(ies)${x.alcance!=null?" · alcance "+nfm(x.alcance):""}">
+      <span class="mk">${x.posts?`<i class="p">${x.posts}</i>`:""}${x.stories?`<i class="s">${x.stories}</i>`:""}</span>
+      <i class="bar" style="height:${Math.max(2,N(x.faturamento)/mx*90)}px"></i><span class="dl">${x.dia.slice(8)}</span></div>`).join("")}</div>
+    <div class="lg"><span><i class="s0"></i>Faturamento</span><span><i style="background:#c13584"></i>posts/reels</span><span><i style="background:#f2b440"></i>stories</span></div>`;
+  const lista=C.length?`<h4 class="h4">O que foi publicado ${IG.modo==="semana"?"na semana":"no dia e na véspera"}</h4><div class="igl">${C.map(m=>`<a class="igi" href="${esc(m.permalink||"#")}" target="_blank" rel="noopener">
+      ${m.thumb?`<img src="${esc(m.thumb)}" alt="" loading="lazy">`:`<div class="noimg">${TIPO[m.tipo]||m.tipo}</div>`}
+      <div><b>${TIPO[m.tipo]||m.tipo}</b> <span class="hint">${semana(m.dia).slice(0,3)} ${fmtData(m.dia)} · ${String(m.hora).padStart(2,"0")}h</span>
+      <div class="hint">${esc((m.legenda||"").slice(0,90))}</div>
+      <div class="hint">alcance ${nfm(m.alcance)} · visualizações ${nfm(m.visualizacoes)}${m.tipo!=="STORY"?` · curtidas ${nfm(m.curtidas)} · comentários ${nfm(m.comentarios)}`:` · respostas ${nfm(m.respostas)}`}${m.compartilhamentos?` · compartilhamentos ${nfm(m.compartilhamentos)}`:""}</div></div></a>`).join("")}</div>`
+    :`<div class="hint" style="margin-top:8px">Nada publicado ${IG.modo==="semana"?"na semana":"no dia e na véspera"}.</div>`;
+  $("#vInsta").innerHTML=topo+tab+graf+lista;
+  $("#igBtn").onclick=e=>atualizarInsta(e.target);
 }
 
 // ---------- relatório ----------
